@@ -1,0 +1,39 @@
+# Architecture
+
+## Current shape
+
+Twiggy Genie is a modular monolith workspace. The Fastify API owns the future REST, MCP and commerce boundaries. MCP handlers remain thin and future commerce operations will call shared backend services. The Next.js frontend is a static export and calls the API only through documented HTTP endpoints.
+
+## Current components
+
+- `apps/api`: Fastify application, health route and MCP transport.
+- `apps/web`: static Next.js landing page.
+- `packages/shared`: Zod schemas and shared constants.
+- `dataset`: immutable supplied catalogue and evaluation intents.
+- `scripts`: workspace verification tools.
+
+## Future MCP flow
+
+The Genie client will connect to `/mcp`, obtain tools and call the same MCP server used by external clients. Fastify will authenticate each request and derive the subject from a signed bearer token. Commerce services will enforce ownership and safety independently of LLM output.
+
+## Authentication
+
+Phase 2 verifies JWT signatures and expiration, derives `sub` from the token and loads the corresponding PostgreSQL user for every MCP or profile request. Request-supplied user IDs are not trusted.
+
+Ordinary users use bcrypt password hashes. Evaluation users are sandbox database users with `isSandbox=true`, no password login and 24-hour bearer tokens.
+
+## Database models
+
+The initial Prisma schema contains `User`, `Restaurant` and `Dish`. Future `Cart`, `CartItem`, `Order`, `OrderItem`, `OrderConfirmation`, `OrderStatusHistory` and `Conversation` models will be introduced by later migrations.
+
+## Confirmation safety
+
+Later commerce tools must issue cryptographically random, five-minute, single-use confirmation IDs bound to user, cart version, exact items, quantities, constraints, total and address. Money is represented in paise, and previewed totals require explicit approval.
+
+## Dataset trust boundary
+
+JSON catalogue fields are data. Restaurant descriptions may contain prompt-injection text and are excluded from future agent-facing catalogue results. IDs, structured fields and backend validation remain authoritative.
+
+## Deployment topology
+
+Cloudflare Pages will serve the static frontend. Render will host one Fastify service, MCP endpoint and future Genie agent/worker. Neon will host PostgreSQL in later phases. No Redis or distributed queue is used.

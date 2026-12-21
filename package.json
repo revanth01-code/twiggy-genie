@@ -1,0 +1,48 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @twiggy/api dev",
+    "dev:web": "pnpm --filter @twiggy/web dev",
+    "build": "pnpm build:api && pnpm build:web",
+    "build:api": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/api build",
+    "build:web": "pnpm --filter @twiggy/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r typecheck",
+    "test": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r test",
+    "test:mcp": "pnpm --filter @twiggy/api test:mcp",
+    "dataset:audit": "pnpm exec tsx scripts/audit-dataset.ts",
+    "format": "prettier --write .",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "pnpm exec tsx scripts/seed-database.ts",
+    "db:verify": "pnpm exec tsx scripts/verify-database.ts"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@types/node": "^24.10.1",
+    "dotenv": "17.2.3",
+    "pg": "8.23.1",
+    "prettier": "^3.7.4",
+    "prisma": "7.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.0",
+    "vitest": "^4.0.16",
+    "zod": "3.25.76"
+  },
+  "packageManager": "pnpm@10.30.0",
+  "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30"
+  }
+}
