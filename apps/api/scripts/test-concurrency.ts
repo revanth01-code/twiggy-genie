@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { decodeJwt } from "jose";
 import { buildApp } from "../src/app.js";
 import { prisma, disconnectDatabase } from "../src/config/prisma.js";
-import { addCartItem, clearCart } from "../src/cart/cart.service.js";
+import { addCartItem, clearCart, updateCartItem } from "../src/cart/cart.service.js";
 import { cancelOrder, placeOrder, previewOrder } from "../src/orders/order.service.js";
 import type { SafetyUser } from "../src/safety/safety.service.js";
 
@@ -86,6 +86,58 @@ async function main(): Promise<void> {
   ]);
   const cartRaceOrders = await prisma.order.count({ where: { userId: cartRace.user.id } });
   if (cartRaceOrders > 1) throw new Error("Cart-clear race created duplicate orders");
+
+  const quantityRace = await createEvaluationUser(baseUrl, {
+    diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300
+  });
+  await clearCart(quantityRace.user);
+  await addCartItem(quantityRace.user, "D2114", 1);
+  const quantityPreview = await previewOrder(quantityRace.user, {});
+  await Promise.allSettled([
+    placeOrder(quantityRace.user, { confirmation_id: quantityPreview.confirmation_id }),
+    updateCartItem(quantityRace.user, "D2114", 2)
+  ]);
+  const quantityOrder = await prisma.order.findFirst({ where: { userId: quantityRace.user.id } });
+  if (quantityOrder) {
+    const quantitySnapshot = await prisma.orderItem.findFirst({
+      where: { orderId: quantityOrder.id, originalDishId: "D2114" }
+    });
+    if (quantitySnapshot && quantitySnapshot.quantity !== 1) {
+      throw new Error("Placed order did not preserve the previewed quantity snapshot");
+    }
+
+    const stale = await createEvaluationUser(baseUrl, {
+      diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300
+    });
+    await clearCart(stale.user);
+    await addCartItem(stale.user, "D2114", 1);
+    const stalePreview = await previewOrder(stale.user, {});
+    await clearCart(stale.user);
+    const staleResults = await Promise.allSettled([
+      placeOrder(stale.user, { confirmation_id: stalePreview.confirmation_id })
+    ]);
+    const staleOrders = await prisma.order.count({ where: { userId: stale.user.id } });
+    if (staleOrders !== 0) throw new Error("Stale confirmation created an order");
+    if (staleResults[0]?.status !== "rejected") throw new Error("Stale confirmation did not return a rejection");
+
+    const expired = await createEvaluationUser(baseUrl, {
+      diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300
+    });
+    await clearCart(expired.user);
+    await addCartItem(expired.user, "D2114", 1);
+    const previousTtl = process.env.CONFIRMATION_TTL_SECONDS;
+    process.env.CONFIRMATION_TTL_SECONDS = "1";
+    const expiredPreview = await previewOrder(expired.user, {});
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const expiredResult = await Promise.allSettled([
+      placeOrder(expired.user, { confirmation_id: expiredPreview.confirmation_id })
+    ]);
+    if (previousTtl === undefined) delete process.env.CONFIRMATION_TTL_SECONDS;
+    else process.env.CONFIRMATION_TTL_SECONDS = previousTtl;
+    const expiredOrders = await prisma.order.count({ where: { userId: expired.user.id } });
+    if (expiredOrders !== 0) throw new Error("Expired confirmation created an order");
+    if (expiredResult[0]?.status !== "rejected") throw new Error("Expired confirmation did not return a rejection");
+  }
 
   const profileRace = await createEvaluationUser(baseUrl, {
     diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300

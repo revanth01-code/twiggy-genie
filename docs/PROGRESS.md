@@ -77,6 +77,11 @@ Actual results:
 - Workspace unit suite passed 32 tests total (4 shared + 28 API).
 - MCP conflict/error mapping and update_cart schema fixes passed lint, typecheck and integration reruns.
 - Final cancellation-versus-transition concurrency race passed and ended only in `ACCEPTED` or `CANCELLED`.
+- `pnpm deploy:build` passed and generated `apps/api/dist/src/server.js`.
+- `pnpm deploy:start` passed locally: `/api/health` returned 200, `/api/ready` returned 200 after database recovery, and `/api/eval/token` passed on retry after a cold-start timeout.
+- Render `render.yaml` created with one free Node web service, liveness `/api/health`, and dashboard-only secret variables.
+- Final local production startup passed: `/api/health` 200, `/api/ready` 200 after database recovery, evaluation token 200 on cold-start retry.
+- At an earlier checkpoint, live Neon-dependent reruns and public smoke were pending. The final local database, concurrency and MCP reruns later passed; the public smoke still requires a deployed URL.
 - `pnpm db:verify`: passed on retry after one transient cold-connection timeout.
 - `pnpm db:migrate:deploy`: passed with no pending migrations.
 - `pnpm test:mcp`: passed MCP discovery/auth/isolation/concurrency.
@@ -85,7 +90,44 @@ Actual results:
 - `pnpm test`: 28 tests passed across shared and API packages.
 - `pnpm build`: API and static web builds passed.
 
-## Unresolved
+## Final Reliability Verification
 
-- The host Node.js runtime is v26.15.1, while the target is Node.js 24 LTS; pin Node 24 for repeatable local and CI use.
-- Manual MCP Inspector web UI verification remains pending.
+### Environment and data
+
+- Windows gates used Node.js 24.24.0, pnpm 10.30.0 and Prisma 7.10.1.
+- A separate WSL Ubuntu x86_64 workspace also used Node.js 24.24.0 and pnpm 10.30.0; it had no copied `.env` or existing `node_modules`.
+- `pnpm db:verify` passed: 120 restaurants, 3,000 dishes, 111 open, 9 closed and 25 dishes per restaurant.
+
+### Required local gates
+
+Ran sequentially on Windows: `pnpm db:verify`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:concurrency`, `pnpm test:mcp`, `pnpm deploy:build`, and `pnpm deploy:start`. All passed. The concurrency assertions passed, and two independent MCP test runs passed tool discovery, authentication rejection, cart/order guardrails, confirmation replay protection, high-value confirmation, ownership checks and simulator wake-up.
+
+Production checks returned HTTP 200 for `/api/health` and `/api/ready`; missing/invalid authentication was rejected with HTTP 401, and the evaluation-token and authenticated profile checks passed.
+
+### Linux reproducibility check
+
+In a temporary WSL source copy, with placeholder local database URLs only for Prisma configuration, the following passed in order:
+
+1. `pnpm install --frozen-lockfile`
+2. `pnpm ignored-builds` — no ignored builds; the approved `@prisma/engines`, `bcrypt`, `esbuild` and `prisma` scripts ran during installation.
+3. `pnpm deploy:build` — Prisma 7.10.1 generation and shared/API TypeScript builds passed.
+4. `pnpm test` — 4 shared and 15 API tests passed, including bcrypt hashing.
+
+The temporary copy and runtime were removed. No Linux database connectivity or public service test was implied by this build/test-only check.
+
+The Linux build-then-test sequence exposed generated `dist/tests` being included alongside source tests. The API Vitest command now excludes `**/dist/**`; the post-build run confirms only the 15 source API tests execute.
+
+### Findings and deployment decision
+
+- Confirmed defects and permanent fixes are recorded in [ISSUES_AND_RESOLUTIONS.md](./ISSUES_AND_RESOLUTIONS.md): simulator wake-up after MCP order placement, shared logger invocation during simulator recovery, test-flow isolation, and public smoke-script dependency resolution.
+- The original MCP 60-second timeout did not recur in the instrumented Node 24 runs. Its specific cause remains unproven; diagnostics record operation timing and request correlation without logging credentials or personal data.
+- The MCP test process exited successfully with its HTTP listener closed and zero active timeouts. TCP-related handles remained in a diagnostic snapshot and their ownership was not established.
+- Graceful production shutdown under Windows remains unverified: the stop attempt exited with code 1 without graceful-shutdown logs, although the listener port was confirmed closed.
+- No public Render URL was supplied; the public smoke test and post-deployment behavior remain unverified. No deployment was performed.
+- **Readiness:** Local gates support proceeding with the first Render deployment after dashboard secrets and the existing migration state are confirmed. Treat the public MCP smoke test as a required post-deployment acceptance check.
+
+## Remaining Unresolved Items
+
+- Exact cause of the originally reported MCP request timeout.
+- Graceful production shutdown verification under Windows.
+- Public Render smoke test and manual MCP Inspector web UI verification, pending a deployed URL.

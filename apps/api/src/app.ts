@@ -18,8 +18,9 @@ import { registerOrderRoutes } from "./orders/order.routes.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const env = readEnvironment();
+  const mcpDiagnosticsEnabled = process.env.MCP_DIAGNOSTICS === "true";
   const app = Fastify({
-    logger: env.nodeEnv === "development"
+    logger: env.nodeEnv === "development" || mcpDiagnosticsEnabled
       ? { level: "info", redact: ["req.headers.authorization"] }
       : false
   });
@@ -45,7 +46,20 @@ export async function buildApp(): Promise<FastifyInstance> {
       error.statusCode >= 400
         ? error.statusCode
         : 500;
-    request.log.error({ err: error, url: request.url }, "request failed");
+    const rawErrorCode = typeof error === "object" && error !== null && "code" in error &&
+      (typeof error.code === "string" || typeof error.code === "number")
+      ? error.code
+      : undefined;
+    const errorCode = typeof rawErrorCode === "number" ||
+      (typeof rawErrorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(rawErrorCode))
+      ? rawErrorCode
+      : undefined;
+    request.log.error({
+      requestId: request.id,
+      url: request.url,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      ...(errorCode !== undefined ? { errorCode } : {})
+    }, "request failed");
     reply.status(statusCode).send({
       error: {
         code: statusCode === 401 ? "UNAUTHORIZED" : "INTERNAL_ERROR",

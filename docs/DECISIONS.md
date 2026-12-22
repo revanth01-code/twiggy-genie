@@ -46,7 +46,23 @@ Use Haversine distance, 20 km/h initial delivery speed and maximum dish preparat
 - High-value totals strictly above Rs. 2,000 require separate challenge and final-preview stages.
 - Placement and replay protection use serializable transactions and a unique confirmation/order relationship.
 - The one-backend-instance simulator uses persisted `nextTransitionAt` timestamps and no external queue.
+- The shared order service wakes the simulator after a newly committed order so REST and MCP placements follow the same lifecycle.
 
 ## Deployment
 
 Cloudflare Pages serves static frontend assets. Render hosts one Fastify instance. Neon hosts PostgreSQL. Groq is a later optional inference provider. MCP commerce functionality must not depend on Groq availability.
+
+## Deployment reliability
+
+- Production and local Neon PostgreSQL URLs use `sslmode=verify-full`; provider query parameters remain intact.
+- pnpm build-script approval is limited to `@prisma/engines`, `bcrypt`, `esbuild` and `prisma`, the packages required for Prisma generation, native password hashing and TypeScript tooling.
+- MCP request diagnostics are opt-in through `MCP_DIAGNOSTICS=true` and log only request IDs, operation names, safe error types and elapsed times.
+- The public MCP smoke test uses a validated, bounded readiness deadline and reports cold-start latency separately from the post-readiness health probe.
+
+## Final deployment verification
+
+- Verified the pinned runtime combination: Node.js 24.24.0, pnpm 10.30.0 and Prisma 7.10.1.
+- The required local Windows gate sequence passed, including database verification, typecheck, lint, unit, concurrency, MCP, production build and production startup. The MCP suite passed twice independently.
+- A separate Linux x86_64 workspace passed frozen-lockfile installation, approved package build scripts, Prisma generation, production build and unit tests without copying environment files or Windows dependencies.
+- API unit tests exclude generated `dist` output so test counts remain stable after a build.
+- **Decision:** Local evidence supports proceeding with the first Render deployment once dashboard secrets and the existing migration state are confirmed. No deployment was performed. Public MCP smoke verification remains a post-deployment acceptance gate, and the original MCP timeout cause remains unknown.

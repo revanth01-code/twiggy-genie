@@ -7,6 +7,7 @@ import { estimatedEtaMinutes } from "../delivery/eta.service.js";
 import { effectiveBudget, validateAllergens, validateDiet } from "../safety/safety.service.js";
 import type { SafetyUser, CartConstraints } from "../safety/safety.service.js";
 import { createOpaqueToken, hashSnapshot, hashToken } from "../confirmations/confirmation.service.js";
+import { notifyOrderSimulator } from "../simulator/order-simulator.js";
 
 export const placeOrderSchema = z.object({
   confirmation_id: z.string().min(32).max(256)
@@ -248,7 +249,7 @@ export async function placeOrder(user: SafetyUser, body: unknown) {
   }
   const env = readEnvironment();
   const tokenHash = hashToken(parsed.data.confirmation_id);
-  return serialize(() => prisma.$transaction(async (tx) => {
+  const result = await serialize(() => prisma.$transaction(async (tx) => {
     const confirmation = await tx.orderConfirmation.findUnique({ where: { tokenHash } });
     if (!confirmation) throw new CommerceError("CONFIRMATION_INVALID", "Confirmation is invalid", 404);
     if (confirmation.userId !== user.id) {
@@ -438,6 +439,8 @@ export async function placeOrder(user: SafetyUser, body: unknown) {
     });
     return { order, replayed: false };
   }, { isolationLevel: "Serializable", timeout: 10000 }));
+  if ("order" in result && !result.replayed) await notifyOrderSimulator();
+  return result;
 }
 
 export async function listOrders(user: SafetyUser, query: Record<string, unknown>) {

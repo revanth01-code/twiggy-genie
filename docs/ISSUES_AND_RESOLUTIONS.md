@@ -2,6 +2,42 @@
 
 ## Resolved
 
+### Startup recovery database unavailability
+- **Issue:** Simulator startup could fail during a temporary database outage and leave recovery dependent on a later order event.
+- **Root cause:** Startup recovery had no bounded retry after the HTTP listener started.
+- **Affected components:** Order simulator startup.
+- **Permanent solution:** Added three bounded startup recovery retries at five-second intervals, with a stop guard and no continuous idle polling.
+- **Regression test:** Simulator unit tests and deployment startup verification.
+- **Verification:** Local production startup, readiness and simulator recovery passed after bounded recovery was added. A forced Neon outage was not injected.
+- **Status:** Implemented and startup-verified; outage recovery is not fault-injection-verified.
+
+### Deployment live Neon verification blocker
+- **Issue:** Earlier final-verification attempts timed out while opening Neon connections and running database-backed checks.
+- **Root cause:** The failures were intermittent and consistent with cold-connection/provider availability, but the original MCP request timeout's cause was not established. Switching to Node 24 alone is not evidence of a database root cause.
+- **Affected components:** Live database and MCP integration verification.
+- **Permanent solution:** Database pool remains bounded, startup is liveness-first with readiness separation, and simulator startup recovery has bounded retries.
+- **Regression test:** `pnpm db:verify`, `pnpm test:concurrency`, `pnpm test:mcp`, public smoke script.
+- **Verification:** On Node 24.24.0, sequential `pnpm db:verify`, `pnpm test:concurrency` and two independent `pnpm test:mcp` runs passed. The original MCP timeout did not recur. No public Render URL was available for public smoke verification.
+- **Status:** Local database/MCP verification passed; original timeout attribution and public verification remain unresolved.
+
+### Production entry point mismatch
+- **Issue:** The API `start` script referenced `dist/server.js`, but TypeScript emitted `dist/src/server.js`.
+- **Root cause:** The API `tsconfig.json` preserves the package-relative `src` directory under `dist`.
+- **Affected components:** Render and local production startup.
+- **Permanent solution:** Updated `start` to `node dist/src/server.js` and added verified `deploy:build`/`deploy:start` scripts.
+- **Regression test:** Local production health, readiness and evaluation-token checks.
+- **Verification:** `pnpm deploy:build` and `pnpm deploy:start` passed.
+- **Status:** Resolved.
+
+### Prisma generated directory repeated-generation conflict
+- **Issue:** Repeated `pnpm db:generate` and deploy builds produced an `EEXIST` conflict under `apps/api/src/generated/prisma/models`.
+- **Root cause:** The generated Prisma output directory was retained between generations and had to be reconciled as a clean generated artifact.
+- **Affected components:** Prisma generation and deployment build.
+- **Permanent solution:** `db:generate` removes only `apps/api/src/generated/prisma` before running Prisma 7 generation; generated artifacts remain ignored and are never committed.
+- **Regression test:** Repeated `pnpm deploy:build` and clean generation checks.
+- **Verification:** Repeated Prisma generation during the Linux `pnpm deploy:build` and `pnpm test` sequence passed without `EEXIST`.
+- **Status:** Resolved and verified.
+
 ### Phase 4 concurrency and MCP coverage
 - **Issue:** The prior report lacked automated checkout/cart/profile concurrency tests and exposed only `ping_twiggy`.
 - **Root cause:** The Phase 4 implementation completed without the mandatory concurrency gate, and MCP registration remained limited to the transport spike.
@@ -55,6 +91,65 @@
 - **Regression test:** Live `db:verify` and migration deploy checks.
 - **Verification:** Migration deploy and database verification passed after compute recovery.
 - **Status:** Resolved.
+
+### MCP order placement did not wake the simulator
+- **Issue:** Orders placed through MCP could remain asleep until another event, unlike orders placed through REST.
+- **Root cause:** Simulator wake-up was coupled to the REST route instead of the shared order-placement service.
+- **Affected components:** MCP and REST order lifecycle.
+- **Permanent solution:** Wake the simulator after a newly committed order in the shared order service; remove the route-specific duplicate wake-up.
+- **Regression test:** Official MCP test asserts a newly placed order wakes the simulator.
+- **Verification:** Two independent final `pnpm test:mcp` runs passed, including simulator-dependent order verification.
+- **Status:** Resolved.
+
+### Simulator recovery used a detached Fastify logger method
+- **Issue:** Production startup recovery threw a `TypeError` before logging/scheduling recovered simulator work.
+- **Root cause:** A logger method was detached from the Fastify logger instance and invoked without its receiver.
+- **Affected components:** Production server startup and order simulator recovery.
+- **Permanent solution:** Call `app.log.info` / `app.log.warn` through the logger instance.
+- **Regression test:** Local `pnpm deploy:start` readiness/recovery check.
+- **Verification:** Production startup and `/api/health`, `/api/ready` and authentication checks passed.
+- **Status:** Resolved.
+
+### Concurrent MCP test flows shared cart state
+- **Issue:** Concurrent integration workflows could interfere through a shared user and cart, producing test-order dependence.
+- **Root cause:** The test harness reused one identity for independent concurrent flows.
+- **Affected components:** MCP integration test reliability.
+- **Permanent solution:** Give concurrent MCP workflows separate users and isolated carts.
+- **Regression test:** `pnpm test:mcp` concurrent client workflow.
+- **Verification:** Both independent final MCP runs passed.
+- **Status:** Resolved.
+
+### Public MCP smoke script could not resolve the API-only MCP SDK
+- **Issue:** The root-level public smoke script could not resolve the MCP SDK dependency during workspace execution.
+- **Root cause:** The script ran outside the API package that owns the SDK dependency.
+- **Affected components:** Public smoke test command.
+- **Permanent solution:** Place the script under `apps/api/scripts` and delegate the root command to the API workspace package.
+- **Regression test:** Workspace script/typecheck and CLI wiring.
+- **Verification:** The public script builds with the API package. A live public run is pending a deployed URL.
+- **Status:** Dependency-resolution defect resolved; public endpoint verification pending.
+
+### Vitest rediscovered compiled tests after a production build
+- **Issue:** Running the API test script after `deploy:build` executed the source tests and their generated `dist/tests` JavaScript copies.
+- **Root cause:** The Vitest path filter included generated test files under `dist`.
+- **Affected components:** API unit-test command and test-result counts.
+- **Permanent solution:** Exclude `**/dist/**` from the API Vitest command.
+- **Regression test:** Run `pnpm deploy:build` followed by `pnpm test`.
+- **Verification:** Clean Linux build-then-test run passed 4 shared and 15 API tests; only source API test files were collected.
+- **Status:** Resolved.
+
+## Unresolved
+
+### Original MCP 60-second timeout attribution
+- **Issue:** An earlier `pnpm test:mcp` run failed with an MCP request timeout after 60 seconds.
+- **Evidence:** Instrumented runs under Node.js 24.24.0 recorded operation timings and correlated server request IDs; two independent final MCP runs passed without reproducing the timeout. The earlier failure was not isolated to transport, auth, database acquisition, queries, simulator startup or cleanup.
+- **Current action:** Keep opt-in safe diagnostics available via `MCP_DIAGNOSTICS=true`. Do not attribute the failure to the Node version change or increase timeouts without evidence.
+- **Status:** Unresolved; cause unknown.
+
+### Production shutdown and public smoke
+- **Issue:** Graceful Windows production shutdown and public Render behavior have not been verified.
+- **Evidence:** The local production stop attempt exited with code 1 and emitted no graceful-shutdown logs, though its listener port was confirmed closed. No public Render URL was supplied.
+- **Next verification:** Confirm graceful shutdown with a supported process signal, then run `pnpm smoke:mcp <public-url>` after deployment.
+- **Status:** Unresolved; no deployment was performed.
 
 ### Phase 4 concurrency and MCP coverage were incomplete
 - **Issue:** Prior reports did not execute automated checkout/cart/profile concurrency tests or expose MCP commerce tools.

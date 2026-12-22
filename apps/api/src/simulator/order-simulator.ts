@@ -4,6 +4,16 @@ import { nextStatus, nextTransitionTime } from "./transition-policy.js";
 
 let activeSimulator: OrderSimulator | null = null;
 
+export interface SimulatorDiagnostic {
+  event: string;
+  elapsedMs: number;
+  attempt?: number;
+  retryDelayMs?: number;
+  errorName?: string;
+}
+
+export type SimulatorDiagnostics = (diagnostic: SimulatorDiagnostic) => void;
+
 export function setActiveOrderSimulator(simulator: OrderSimulator | null): void {
   activeSimulator = simulator;
 }
@@ -16,24 +26,88 @@ export class OrderSimulator {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private stopped = false;
+  private startupRecoveryAttempts = 0;
 
-  constructor(private readonly nowProvider: () => Date = () => new Date()) {}
+  constructor(
+    private readonly nowProvider: () => Date = () => new Date(),
+    private readonly diagnostics?: SimulatorDiagnostics
+  ) {}
 
   async start(): Promise<void> {
     if (!readEnvironment().enableOrderSimulator) return;
     this.stopped = false;
-    await this.recover();
+    await this.recoverWithBoundedRetry();
+  }
+
+  private async recoverWithBoundedRetry(): Promise<void> {
+    const startedAt = performance.now();
+    const attempt = this.startupRecoveryAttempts + 1;
+    this.report({ event: "recovery_started", elapsedMs: 0, attempt });
+    try {
+      await this.recover();
+      this.startupRecoveryAttempts = 0;
+      this.report({
+        event: "recovery_completed",
+        elapsedMs: Math.round(performance.now() - startedAt),
+        attempt
+      });
+    } catch (error) {
+      this.startupRecoveryAttempts += 1;
+      this.report({
+        event: "recovery_failed",
+        elapsedMs: Math.round(performance.now() - startedAt),
+        attempt: this.startupRecoveryAttempts,
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      });
+      if (this.startupRecoveryAttempts <= 3 && !this.stopped) {
+        this.report({
+          event: "recovery_retry_scheduled",
+          elapsedMs: 0,
+          attempt: this.startupRecoveryAttempts,
+          retryDelayMs: 5000
+        });
+        this.timer = setTimeout(() => {
+          void this.recoverWithBoundedRetry();
+        }, 5000);
+      } else {
+        this.report({
+          event: "recovery_retries_exhausted",
+          elapsedMs: 0,
+          attempt: this.startupRecoveryAttempts,
+          errorName: error instanceof Error ? error.name : "UnknownError"
+        });
+      }
+    }
   }
 
   async wake(): Promise<void> {
     if (this.stopped) return;
-    await this.recover();
+    const startedAt = performance.now();
+    this.report({ event: "wake_started", elapsedMs: 0 });
+    try {
+      await this.recover();
+      this.report({ event: "wake_completed", elapsedMs: Math.round(performance.now() - startedAt) });
+    } catch (error) {
+      this.report({
+        event: "wake_failed",
+        elapsedMs: Math.round(performance.now() - startedAt),
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      });
+      throw error;
+    }
   }
 
   async stop(): Promise<void> {
+    const startedAt = performance.now();
+    this.report({ event: "shutdown_started", elapsedMs: 0 });
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.report({ event: "shutdown_completed", elapsedMs: Math.round(performance.now() - startedAt) });
+  }
+
+  private report(diagnostic: SimulatorDiagnostic): void {
+    this.diagnostics?.(diagnostic);
   }
 
   private async recover(): Promise<void> {

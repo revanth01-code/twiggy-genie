@@ -12,7 +12,8 @@ const pool = new Pool({
   connectionString: env.databaseUrl,
   max: 5,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000
+  connectionTimeoutMillis: 10_000,
+  allowExitOnIdle: false
 });
 
 const adapter = new PrismaPg(pool);

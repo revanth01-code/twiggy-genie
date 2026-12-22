@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24",
-    "pnpm": ">=10"
+    "node": ">=24 <25",
+    "pnpm": ">=10 <11"
   },
   "scripts": {
     "dev": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r --parallel dev",
@@ -19,9 +19,12 @@
     "test": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r test",
     "test:mcp": "pnpm --filter @twiggy/api test:mcp",
     "test:concurrency": "pnpm --filter @twiggy/api test:concurrency",
+    "smoke:mcp": "pnpm --filter @twiggy/api smoke:mcp",
     "dataset:audit": "pnpm exec tsx scripts/audit-dataset.ts",
     "format": "prettier --write .",
-    "db:generate": "prisma generate",
+    "deploy:build": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/api build",
+    "deploy:start": "pnpm --filter @twiggy/api start",
+    "db:generate": "node -e \"require('node:fs').rmSync('apps/api/src/generated/prisma',{recursive:true,force:true})\" && prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "pnpm exec tsx scripts/seed-database.ts",
@@ -42,6 +45,14 @@
     "zod": "3.25.76"
   },
   "packageManager": "pnpm@10.30.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "bcrypt",
+      "esbuild",
+      "prisma"
+    ]
+  },
   "dependencies": {
     "@neon/config": "^1.18.1",
     "@neon/env": "^2.1.30"

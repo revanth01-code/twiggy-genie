@@ -1,0 +1,113 @@
+# Render Deployment
+
+## Prerequisites
+
+- Node.js 24 (pinned by `.nvmrc`)
+- pnpm 10.30.0 (`packageManager`)
+- Existing Neon project and linked branch
+- Render account
+
+## Render settings
+
+Use one Free Web Service:
+
+- **Name:** `twiggy-genie-api`
+- **Runtime:** Node
+- **Plan:** Free
+- **Branch:** `main`
+- **Root directory:** repository root (`.`)
+- **Build command:** `pnpm install --frozen-lockfile && pnpm deploy:build`
+- **Start command:** `pnpm deploy:start`
+- **Health check path:** `/api/health`
+- **Instance count:** one
+
+The repository includes `render.yaml` as a blueprint. Credentials are dashboard-only and must not be committed.
+
+## Required environment variables
+
+Set in the Render dashboard:
+
+```text
+NODE_ENV=production
+DATABASE_URL=<pooled Neon application URL with sslmode=verify-full>
+DIRECT_DATABASE_URL=<direct Neon migration URL with sslmode=verify-full>
+JWT_SECRET=<long random secret>
+FRONTEND_URL=<deployed frontend URL>
+ENABLE_EVAL_TOKEN=true
+CONFIRMATION_TTL_SECONDS=300
+HIGH_VALUE_THRESHOLD_PAISE=200000
+DELIVERY_SPEED_KMH=20
+ENABLE_ORDER_SIMULATOR=true
+SIMULATOR_ACCEPTED_AFTER_SECONDS=5
+SIMULATOR_PREPARING_AFTER_SECONDS=10
+SIMULATOR_OUT_FOR_DELIVERY_AFTER_SECONDS=25
+SIMULATOR_DELIVERED_AFTER_SECONDS=45
+```
+
+Render supplies `PORT`. Do not set a local port value for production.
+
+`GROQ_API_KEY` is not required.
+
+Set `sslmode=verify-full` on both PostgreSQL connection URLs. Preserve all provider-supplied query parameters; replace an existing `sslmode` value rather than removing other options. This verifies both the certificate chain and server hostname.
+
+## Neon and migrations
+
+Reuse the existing Neon database and branch. Never run `prisma migrate reset` or seed destructively.
+
+Before a future deployment, apply migrations manually from a trusted environment:
+
+```powershell
+pnpm db:migrate:deploy
+```
+
+Free Render does not require migration execution during service startup. Normal startup does not seed the catalogue.
+
+## Health and readiness
+
+- `GET /api/health` is lightweight liveness.
+- `GET /api/ready` performs one database readiness query.
+
+Configure infrastructure health checks on `/api/health` only. Do not continuously poll `/api/ready` or another database-dependent endpoint.
+
+## Public MCP smoke test
+
+After a public URL is supplied:
+
+```powershell
+pnpm smoke:mcp https://your-service.onrender.com
+```
+
+The script does not print bearer tokens. It:
+
+1. Waits for health with a bounded cold-start window (default 60 seconds; configure `PUBLIC_MCP_READINESS_TIMEOUT_MS`, from 1 to 300000).
+2. Creates a fresh evaluation user.
+3. Performs an unauthorized MCP rejection check.
+4. Initializes the official MCP client.
+5. Verifies all ten tools.
+6. Searches, opens a menu, adds D2114, previews, places and tracks.
+
+The result reports `coldStartLatencyMs` separately from the later health request latency. The readiness deadline also bounds each individual health request.
+
+No public URL is assumed to be deployed by this repository.
+
+## MCP Inspector
+
+Create an evaluation token in PowerShell, then pass it as `Authorization: Bearer <token>` to the Inspector HTTP transport:
+
+```powershell
+$response = Invoke-RestMethod `
+  -Method Post `
+  -Uri "https://your-service.onrender.com/api/eval/token" `
+  -ContentType "application/json" `
+  -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":300}'
+```
+
+Use `http://localhost:4000/mcp` locally or `https://your-service.onrender.com/mcp` publicly.
+
+## Cold starts and restart recovery
+
+Render Free and Neon scale-to-zero may introduce startup latency. The API starts its HTTP listener without waiting for database readiness, while `/api/ready` reports database availability.
+
+The simulator recovers unfinished orders after startup. It schedules persisted `nextTransitionAt` timestamps and does not continuously poll when idle. Database operations use a bounded pool and one process-local simulator instance.
+
+Set `MCP_DIAGNOSTICS=true` temporarily when diagnosing MCP or simulator latency. It emits correlated request IDs, operation names, safe error types and elapsed times without recording request bodies, tokens or user identifiers.

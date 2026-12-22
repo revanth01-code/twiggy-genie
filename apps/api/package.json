@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run tests",
+    "test": "vitest run tests --exclude \"**/dist/**\"",
     "test:mcp": "tsx scripts/test-mcp.ts",
+    "smoke:mcp": "tsx scripts/public-mcp-smoke.ts",
     "test:concurrency": "tsx scripts/test-concurrency.ts",
     "lint": "eslint src tests scripts --max-warnings=0"
   },
