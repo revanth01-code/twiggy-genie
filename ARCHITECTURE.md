@@ -24,7 +24,7 @@ Ordinary users use bcrypt password hashes. Evaluation users are sandbox database
 
 ## Database models
 
-The initial Prisma schema contains `User`, `Restaurant` and `Dish`. Future `Cart`, `CartItem`, `Order`, `OrderItem`, `OrderConfirmation`, `OrderStatusHistory` and `Conversation` models will be introduced by later migrations.
+The Phase 2 schema contains `User`, `Restaurant` and `Dish`. Phase 3 adds `Cart` and `CartItem`. Phase 4 adds `Order`, `OrderItem`, `OrderConfirmation` and `OrderStatusHistory`. Future `Conversation` models remain for later migrations.
 
 ## Confirmation safety
 

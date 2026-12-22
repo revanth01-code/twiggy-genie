@@ -86,12 +86,41 @@ The canonical dataset is in `dataset/`. Run `pnpm dataset:audit`. The catalogue 
 
 ## Phase status
 
-Phase 2 database authentication and dataset seeding are implemented. Signup, login, profile updates and `/api/eval/token` use Neon PostgreSQL. MCP requests resolve the JWT subject against the database. Commerce tools beyond `ping_twiggy`, LLM ordering and the final frontend remain Phase 3+ work.
+Phase 4 order functionality is implemented: confirmation-bound previews, transactional placement, replay protection, tracking, cancellation and the single-instance simulator. Commerce tools beyond `ping_twiggy` and the complete Genie frontend remain later phases.
+
+## Phase 3 REST endpoints
+
+Authenticated endpoints:
+
+- `GET /api/restaurants`
+- `GET /api/restaurants/:restaurantId`
+- `GET /api/restaurants/:restaurantId/menu`
+- `GET /api/dishes`
+- `GET /api/dishes/:dishId`
+- `GET /api/cart`
+- `POST /api/cart/items`
+- `PATCH /api/cart/items/:dishId`
+- `DELETE /api/cart/items/:dishId`
+- `DELETE /api/cart`
+- `POST /api/cart/swap`
+- `PATCH /api/cart/constraints`
+
+Monetary values use integer paise. ETA uses Haversine distance, 20 km/h default travel speed and the maximum dish preparation time for cart items.
+
+## Phase 4 order endpoints
+
+Authenticated endpoints:
+
+- `POST /api/orders/preview`
+- `POST /api/orders/place`
+- `GET /api/orders`
+- `GET /api/orders/:orderId`
+- `POST /api/orders/:orderId/cancel`
+
+Preview tokens are cryptographically random, stored as SHA-256 hashes and expire after `CONFIRMATION_TTL_SECONDS`. Totals strictly above `HIGH_VALUE_THRESHOLD_PAISE` require separate challenge and final-preview confirmations. The simulator is accelerated: 5, 10, 25 and 45 seconds for accepted, preparing, out-for-delivery and delivered transitions.
 
 ## Known limitations
 
-- MCP bearer authentication is the Phase 1 synthetic JWT spike, not database-backed authentication.
-- No `/api/eval/token` endpoint is implemented in this phase.
-- No commerce tools beyond `ping_twiggy` exist.
-- MCP sessions are intentionally stateless.
+- MCP commerce tools beyond `ping_twiggy` remain later-phase work.
+- The simulator assumes one backend process and does not implement distributed scheduling.
 - Render, Neon, Groq and Cloudflare resources are not configured automatically.

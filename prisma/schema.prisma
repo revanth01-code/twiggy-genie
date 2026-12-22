@@ -20,6 +20,21 @@ enum VegType {
   nonveg
 }
 
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum ConfirmationStage {
+  NORMAL
+  HIGH_VALUE_CHALLENGE
+  HIGH_VALUE_FINAL
+}
+
 model User {
   id               String   @id @default(uuid()) @db.Uuid
   email            String?  @unique
@@ -36,6 +51,9 @@ model User {
   profileVersion   Int      @default(1)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+  cart             Cart?
+  orders           Order[]
+  confirmations    OrderConfirmation[]
 
   @@index([city])
   @@index([isSandbox])
@@ -57,6 +75,7 @@ model Restaurant {
   updatedAt   DateTime @updatedAt
 
   dishes      Dish[]
+  carts       Cart[]
 
   @@index([city])
   @@index([cuisine])
@@ -78,9 +97,139 @@ model Dish {
   updatedAt     DateTime @updatedAt
 
   restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cartItems     CartItem[]
 
   @@index([restaurantId])
   @@index([vegType])
   @@index([spiceLevel])
   @@index([pricePaise])
+}
+
+model Cart {
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @unique @db.Uuid
+  restaurantId     String?
+  version          Int        @default(1)
+  excludedAllergens String[]  @default([])
+  requestedDiet    Diet?
+  maxBudgetPaise   Int?
+  maxEtaMinutes    Int?
+  minSpiceLevel    Int?
+  maxSpiceLevel    Int?
+  profileVersion   Int        @default(1)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant       Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  items            CartItem[]
+
+  @@index([restaurantId])
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @db.Uuid
+  dishId    String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, dishId])
+  @@index([dishId])
+}
+
+model Order {
+  id                        String            @id @default(uuid()) @db.Uuid
+  userId                    String            @db.Uuid
+  restaurantId              String
+  restaurantNameSnapshot    String
+  status                    OrderStatus       @default(PLACED)
+  totalPaise                Int
+  currency                  String            @default("INR")
+  deliveryAddressSnapshot   String
+  deliveryCitySnapshot      String
+  deliveryLatitudeSnapshot  Float
+  deliveryLongitudeSnapshot Float
+  estimatedEtaMinutes       Int
+  dietaryRestrictionsSnapshot String[]
+  allergenRestrictionsSnapshot String[]
+  confirmationId            String            @unique
+  nextTransitionAt          DateTime?
+  placedAt                  DateTime          @default(now())
+  deliveredAt               DateTime?
+  cancelledAt               DateTime?
+  cancellationReason        String?
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+
+  user                      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                     OrderItem[]
+  statusHistory             OrderStatusHistory[]
+  confirmations             OrderConfirmation[]
+
+  @@index([userId, createdAt])
+  @@index([status, nextTransitionAt])
+  @@index([restaurantId])
+}
+
+model OrderItem {
+  id               String  @id @default(uuid()) @db.Uuid
+  orderId          String  @db.Uuid
+  originalDishId   String
+  dishNameSnapshot String
+  vegTypeSnapshot  VegType
+  jainFriendlySnapshot Boolean
+  allergensSnapshot String[]
+  unitPricePaise   Int
+  quantity         Int
+  subtotalPaise    Int
+
+  order            Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, originalDishId])
+  @@index([originalDishId])
+}
+
+model OrderConfirmation {
+  id                 String            @id @default(uuid()) @db.Uuid
+  tokenHash          String            @unique
+  userId             String            @db.Uuid
+  cartId             String            @db.Uuid
+  cartVersion        Int
+  profileVersion     Int
+  canonicalSnapshot Json
+  snapshotHash       String
+  totalPaise         Int
+  expiry             DateTime
+  stage              ConfirmationStage
+  previousConfirmationId String?
+  challengeId        String?
+  consumedAt         DateTime?
+  invalidatedAt      DateTime?
+  associatedOrderId  String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order              Order?            @relation(fields: [associatedOrderId], references: [id])
+
+  @@index([userId, cartId])
+  @@index([snapshotHash])
+  @@index([expiry])
+  @@index([associatedOrderId])
+}
+
+model OrderStatusHistory {
+  id          String      @id @default(uuid()) @db.Uuid
+  orderId     String      @db.Uuid
+  status      OrderStatus
+  transitionAt DateTime   @default(now())
+  reason      String?
+
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, transitionAt])
 }

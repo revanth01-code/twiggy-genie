@@ -10,6 +10,11 @@ import { registerHealthRoutes } from "./routes/health.js";
 import { registerMcpRoutes } from "./mcp/transport.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerEvalRoutes } from "./routes/eval.js";
+import { registerRestaurantRoutes } from "./restaurants/restaurant.routes.js";
+import { registerMenuRoutes } from "./menus/menu.routes.js";
+import { registerCartRoutes } from "./cart/cart.routes.js";
+import { CommerceError } from "./common/errors.js";
+import { registerOrderRoutes } from "./orders/order.routes.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const env = readEnvironment();
@@ -21,7 +26,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await app.register(cors, {
     origin: env.frontendUrl,
-    methods: ["GET", "POST", "DELETE", "OPTIONS"]
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
   });
 
   await app.register(jwt, {
@@ -29,6 +34,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof CommerceError) {
+      return reply.status(error.statusCode).send(error.toResponse());
+    }
     const statusCode =
       typeof error === "object" &&
       error !== null &&
@@ -49,6 +57,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerHealthRoutes(app);
   await registerAuthRoutes(app);
   await registerEvalRoutes(app);
+  await registerRestaurantRoutes(app);
+  await registerMenuRoutes(app);
+  await registerCartRoutes(app);
+  await registerOrderRoutes(app);
   await registerMcpRoutes(app, env.jwtSecret);
   return app;
 }

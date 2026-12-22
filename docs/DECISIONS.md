@@ -19,6 +19,14 @@
 
 Each user has one active cart and one restaurant per cart. Different restaurants yield `CART_RESTAURANT_MISMATCH`.
 
+## Phase 3 decisions
+
+- Cart models use one cart per user and positive integer quantities.
+- Cart constraints are persisted fields and `profileVersion` snapshots the user profile.
+- Haversine ETA uses 20 km/h by default and rounds travel minutes upward.
+- Search and menu safety use shared deterministic services.
+- Cart mutations use serializable Prisma transactions with bounded retry handling.
+
 ## Safety
 
 Saved diet and allergen restrictions cannot be weakened. Missing or malformed allergen metadata is not verified safe. Use structured fields, never catalogue descriptions, for eligibility decisions.
@@ -30,6 +38,14 @@ Use integer paise. Confirmation IDs are cryptographically random, five-minute, s
 ## Delivery and simulation
 
 Use Haversine distance, 20 km/h initial delivery speed and maximum dish preparation time for parallel preparation. The future order lifecycle is `PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`, with one in-process worker.
+
+## Phase 4 decisions
+
+- Confirmation secrets are cryptographically random and stored only as SHA-256 hashes.
+- Previews bind the user, cart version, profile version, exact items, prices, total and delivery location.
+- High-value totals strictly above Rs. 2,000 require separate challenge and final-preview stages.
+- Placement and replay protection use serializable transactions and a unique confirmation/order relationship.
+- The one-backend-instance simulator uses persisted `nextTransitionAt` timestamps and no external queue.
 
 ## Deployment
 
