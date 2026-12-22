@@ -40,4 +40,8 @@ pnpm exec tsx apps/api/scripts/make-dev-token.ts --subject synthetic-user-a --ex
 - Automated client outcomes: passed discovery, ping, missing/invalid/expired-token rejection, user isolation and concurrent calls.
 - MCP Inspector CLI outcomes: passed `tools/list` and `tools/call ping_twiggy` with a valid bearer token. The live response identified `synthetic-inspector`.
 - Manual web Inspector UI: not run.
+- Phase 5: all mandatory and supplementary commerce tools are registered on `/mcp`.
+- MCP Inspector 2.20.0 CLI tool discovery passed for all 10 tool names.
+- Inspector calls passed for search, menu, constraints, add, view, preview, place, replay-compatible place, track and cancel.
+- The production server excludes `ping_twiggy`; test/development mode retains it for connectivity verification.
 - Phase 2 database-backed verification: passed through official MCP client tests and MCP Inspector CLI with fresh `/api/eval/token` users.

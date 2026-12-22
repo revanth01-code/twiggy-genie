@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createMcpServer } from "./server.js";
-import { prisma } from "../config/prisma.js";
+import { loadMcpUser } from "./context.js";
 
 export async function registerMcpRoutes(app: FastifyInstance, jwtSecret: string | undefined): Promise<void> {
   app.post("/mcp", async (request, reply) => {
@@ -26,18 +26,13 @@ export async function registerMcpRoutes(app: FastifyInstance, jwtSecret: string 
       });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user) {
-      return reply.status(401).send({
-        error: { code: "UNKNOWN_USER", message: "The bearer token references no database user" }
-      });
-    }
+    const user = await loadMcpUser(payload.sub);
 
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true
     });
-    const server = createMcpServer(user.id);
+    const server = createMcpServer(user);
     await server.connect(transport);
     await transport.handleRequest(request.raw, reply.raw, request.body);
     reply.hijack();

@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run tests",
     "test:mcp": "tsx scripts/test-mcp.ts",
+    "test:concurrency": "tsx scripts/test-concurrency.ts",
     "lint": "eslint src tests scripts --max-warnings=0"
   },
   "dependencies": {

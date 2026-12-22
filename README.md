@@ -86,7 +86,7 @@ The canonical dataset is in `dataset/`. Run `pnpm dataset:audit`. The catalogue 
 
 ## Phase status
 
-Phase 4 order functionality is implemented: confirmation-bound previews, transactional placement, replay protection, tracking, cancellation and the single-instance simulator. Commerce tools beyond `ping_twiggy` and the complete Genie frontend remain later phases.
+Phase 5 MCP commerce tooling is implemented: all eight mandatory tools plus `update_cart` and `set_order_constraints` use the existing REST/service layer and database-backed authentication. The complete Genie frontend remains later-phase work.
 
 ## Phase 3 REST endpoints
 

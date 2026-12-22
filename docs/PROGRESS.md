@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 4 implementation and verification are complete.
+Phase 5 implementation and verification are complete.
 
 ## Completed
 
@@ -68,6 +68,15 @@ Actual results:
 - Live cancellation returned `CANCELLED` and recorded a cancellation reason.
 - Live simulator reached `DELIVERED` with history `PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`.
 - Live cross-user cancellation returned ownership-safe `ORDER_NOT_FOUND`.
+- Phase 5 MCP tool registration implemented for all eight mandatory and two supplementary tools.
+- Official MCP client workflow passed for all ten tools, including direct guardrail calls.
+- Phase 4 concurrency gate passed same/different confirmation, cart/profile/budget races, concurrent budget additions and cross-restaurant mixing.
+- MCP Inspector 2.20.0 discovery passed all ten names; live menu, constraints, add, view, preview, place, track and cancel calls passed.
+- Final sequential concurrency gate passed: same-confirmation one order, different-confirmation one order, cart/profile/budget races within invariants, concurrent additions within budget, cross-restaurant mixing prevented.
+- Final sequential official MCP client suite passed after database warm-up.
+- Workspace unit suite passed 32 tests total (4 shared + 28 API).
+- MCP conflict/error mapping and update_cart schema fixes passed lint, typecheck and integration reruns.
+- Final cancellation-versus-transition concurrency race passed and ended only in `ACCEPTED` or `CANCELLED`.
 - `pnpm db:verify`: passed on retry after one transient cold-connection timeout.
 - `pnpm db:migrate:deploy`: passed with no pending migrations.
 - `pnpm test:mcp`: passed MCP discovery/auth/isolation/concurrency.
