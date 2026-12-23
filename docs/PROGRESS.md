@@ -2,7 +2,19 @@
 
 ## Status
 
-Phase 5 implementation and verification are complete.
+### Phase 6.1 acceptance on 23 December 2026
+
+Phase 7 frontend work can begin against the tested local API. See [coverage, transcript, safety cases and token measurements](./PHASE_6_1.md). Earlier entries below are historical.
+
+- Node 24.24.0, pnpm 10.30.0, existing Neon and Groq configuration. No frontend change or deployment.
+- Database verification, typecheck, lint, unit, concurrency, MCP, Genie and production build passed sequentially. Source-only counts are 4 shared and 28 API tests. Integration scripts are separate.
+- The live recommendation made one search call and used 3,026 tokens in 6,115 ms.
+- The compiled local production backend passed health, readiness, token creation, authenticated SSE, MCP discovery, provider failure isolation and disabled mode.
+- Groq selected D2114 from R085 and edited one portion to two. Rs 272 became Rs 544 at 19 minutes. Order counts were 0, 0, 1. The simulator advanced the confirmed sandbox order to ACCEPTED.
+- The deterministic suite covered the 25 requested scenarios, including a Rs 2,045 Jain order, first approval replay, interruption and persistence. No real payment was processed.
+- Follow-ups include broader language coverage, the direct commerce spice-limit gap on swaps and Phase 8 evaluations.
+
+Phase 6 implementation and deterministic/real-Groq verification are complete for the implemented scope.
 
 ## Completed
 
@@ -74,9 +86,14 @@ Actual results:
 - MCP Inspector 2.20.0 discovery passed all ten names; live menu, constraints, add, view, preview, place, track and cancel calls passed.
 - Final sequential concurrency gate passed: same-confirmation one order, different-confirmation one order, cart/profile/budget races within invariants, concurrent additions within budget, cross-restaurant mixing prevented.
 - Final sequential official MCP client suite passed after database warm-up.
-- Workspace unit suite passed 32 tests total (4 shared + 28 API).
+- Workspace unit suite passed 24 tests total (4 shared + 20 API) after adding the deterministic Genie suite.
 - MCP conflict/error mapping and update_cart schema fixes passed lint, typecheck and integration reruns.
 - Final cancellation-versus-transition concurrency race passed and ended only in `ACCEPTED` or `CANCELLED`.
+- Phase 6 dependencies: `ai` 7.1.18 and `@ai-sdk/groq` 4.0.101.
+- Phase 6 deterministic Genie tests passed: approval classification, preview hashing and MCP tool allowlist.
+- Real Groq verification executed one read-only recommendation conversation through the loopback MCP server.
+- Real Groq usage: 4,225 input tokens, 525 output tokens, 4,750 total tokens, 1 MCP tool call, 3,064 ms latency.
+- Disabled Genie chat verification passed without Groq credentials and returned a safe unavailable/disabled event.
 - `pnpm deploy:build` passed and generated `apps/api/dist/src/server.js`.
 - `pnpm deploy:start` passed locally: `/api/health` returned 200, `/api/ready` returned 200 after database recovery, and `/api/eval/token` passed on retry after a cold-start timeout.
 - Render `render.yaml` created with one free Node web service, liveness `/api/health`, and dashboard-only secret variables.
@@ -125,6 +142,19 @@ The Linux build-then-test sequence exposed generated `dist/tests` being included
 - Graceful production shutdown under Windows remains unverified: the stop attempt exited with code 1 without graceful-shutdown logs, although the listener port was confirmed closed.
 - No public Render URL was supplied; the public smoke test and post-deployment behavior remain unverified. No deployment was performed.
 - **Readiness:** Local gates support proceeding with the first Render deployment after dashboard secrets and the existing migration state are confirmed. Treat the public MCP smoke test as a required post-deployment acceptance check.
+
+## Phase 6 Verification
+
+- Dependencies: `ai` 7.1.18 and `@ai-sdk/groq` 4.0.101.
+- Migration: `20261223133517_phase_6_genie_conversations` applied with no pending migrations.
+- Unit suite: 24 tests passed (4 shared, 20 API).
+- MCP suite: passed discovery, authentication, guardrails, ordering, replay and isolation.
+- Concurrency suite: passed.
+- Deterministic Genie test: disabled mode returned a safe SSE unavailable event.
+- Real Groq test: executed a read-only recommendation conversation through the loopback MCP server.
+- Real Groq usage: 4,225 input tokens, 525 output tokens, 4,750 total tokens, 1 MCP tool call, 3,064 ms latency.
+- Production build: passed.
+- Production startup with Genie disabled: `/api/health` 200, `/api/ready` 200, evaluation token 200, conversation creation 200.
 
 ## Remaining Unresolved Items
 

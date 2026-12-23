@@ -19,6 +19,7 @@
     "test": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm -r test",
     "test:mcp": "pnpm --filter @twiggy/api test:mcp",
     "test:concurrency": "pnpm --filter @twiggy/api test:concurrency",
+    "test:genie": "pnpm db:generate && pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/api test:genie",
     "smoke:mcp": "pnpm --filter @twiggy/api smoke:mcp",
     "dataset:audit": "pnpm exec tsx scripts/audit-dataset.ts",
     "format": "prettier --write .",

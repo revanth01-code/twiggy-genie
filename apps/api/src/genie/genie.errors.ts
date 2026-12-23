@@ -1,0 +1,8 @@
+export type GenieErrorCode =
+  | "GENIE_DISABLED"
+  | "GENIE_NOT_CONFIGURED"
+  | "GENIE_PROVIDER_ERROR"
+  | "GENIE_RATE_LIMITED"
+  | "GENIE_TIMEOUT"
+  | "CONCURRENT_TURN"
+  | "NOT_FOUND";

@@ -13,6 +13,13 @@ export interface Environment {
   simulatorPreparingSeconds: number;
   simulatorOutSeconds: number;
   simulatorDeliveredSeconds: number;
+  groqApiKey: string | undefined;
+  llmModel: string;
+  enableGenie: boolean;
+  genieMaxToolCalls: number;
+  genieMaxSteps: number;
+  genieRequestTimeoutMs: number;
+  genieMaxOutputTokens: number;
 }
 
 export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.env): Environment {
@@ -27,6 +34,18 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
   const simulatorPreparingSeconds = Number(overrides.SIMULATOR_PREPARING_AFTER_SECONDS ?? 10);
   const simulatorOutSeconds = Number(overrides.SIMULATOR_OUT_FOR_DELIVERY_AFTER_SECONDS ?? 25);
   const simulatorDeliveredSeconds = Number(overrides.SIMULATOR_DELIVERED_AFTER_SECONDS ?? 45);
+  const genieMaxToolCalls = Number(overrides.GENIE_MAX_TOOL_CALLS ?? 8);
+  const genieMaxSteps = Number(overrides.GENIE_MAX_STEPS ?? 8);
+  const genieRequestTimeoutMs = Number(overrides.GENIE_REQUEST_TIMEOUT_MS ?? 90000);
+  const genieMaxOutputTokens = Number(overrides.GENIE_MAX_OUTPUT_TOKENS ?? 1024);
+  for (const value of [genieMaxToolCalls, genieMaxSteps, genieMaxOutputTokens]) {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error("Genie limits must be positive integers");
+    }
+  }
+  if (!Number.isInteger(genieRequestTimeoutMs) || genieRequestTimeoutMs < 1000) {
+    throw new Error("GENIE_REQUEST_TIMEOUT_MS must be at least 1000");
+  }
   if (!Number.isFinite(deliverySpeedKmh) || deliverySpeedKmh <= 0) {
     throw new Error("DELIVERY_SPEED_KMH must be a positive number");
   }
@@ -58,6 +77,13 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
     simulatorAcceptedSeconds,
     simulatorPreparingSeconds,
     simulatorOutSeconds,
-    simulatorDeliveredSeconds
+    simulatorDeliveredSeconds,
+    groqApiKey: overrides.GROQ_API_KEY,
+    llmModel: overrides.LLM_MODEL ?? "openai/gpt-oss-20b",
+    enableGenie: (overrides.ENABLE_GENIE ?? "false").toLowerCase() === "true",
+    genieMaxToolCalls,
+    genieMaxSteps,
+    genieRequestTimeoutMs,
+    genieMaxOutputTokens
   };
 }

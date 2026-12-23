@@ -12,15 +12,18 @@
     "test:mcp": "tsx scripts/test-mcp.ts",
     "smoke:mcp": "tsx scripts/public-mcp-smoke.ts",
     "test:concurrency": "tsx scripts/test-concurrency.ts",
+    "test:genie": "tsx scripts/test-genie.ts",
     "lint": "eslint src tests scripts --max-warnings=0"
   },
   "dependencies": {
+    "@ai-sdk/groq": "4.0.101",
     "@fastify/cors": "^11.2.0",
     "@fastify/jwt": "^10.0.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@twiggy/shared": "workspace:*",
+    "ai": "7.1.18",
     "bcrypt": "6.0.0",
     "dotenv": "17.2.3",
     "fastify": "^5.7.4",

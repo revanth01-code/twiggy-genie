@@ -2,6 +2,33 @@
 
 ## Resolved
 
+### Genie real-Groq loopback verification
+- **Issue:** Phase 6 required real MCP-loopback and direct Groq evidence.
+- **Root cause:** The agent was not yet implemented or verified.
+- **Affected components:** Genie service, loopback MCP client, Groq provider and SSE usage reporting.
+- **Permanent solution:** Added direct Groq provider, request-scoped MCP client, safe usage SSE events and a repeatable `test:genie` script.
+- **Regression test:** `pnpm test:genie` with deterministic and optional real-Groq execution.
+- **Verification:** Real run used `openai/gpt-oss-20b`, 4,225 input tokens, 525 output tokens, 1 MCP tool call and 3,064 ms latency.
+- **Status:** Resolved.
+
+### Genie implementation dependency mismatch
+- **Issue:** The repository had no AI SDK or Groq provider dependencies and no Genie persistence.
+- **Root cause:** Phase 6 had not yet been implemented.
+- **Affected components:** Agent API, MCP loopback, streaming and conversation state.
+- **Permanent solution:** Added stable AI SDK 7.1.18 and direct Groq provider 4.0.101, additive conversation models and server-side confirmation logic.
+- **Regression test:** Deterministic Genie unit tests and real-Groq test script.
+- **Verification:** Pending final rerun.
+- **Status:** Implemented and verified with deterministic tests plus one real Groq run.
+
+### Concurrent Genie test and Prisma generation
+- **Issue:** The Genie test could not resolve the generated Prisma `client.js` while the deploy build simultaneously cleaned and regenerated it.
+- **Root cause:** Parallel commands mutated the same generated output directory.
+- **Affected components:** `pnpm test:genie`, Prisma generation and deploy build.
+- **Permanent solution:** Root `test:genie` generates and builds shared dependencies before starting the API test; quality gates remain sequential.
+- **Regression test:** `pnpm test:genie`.
+- **Verification:** Pending rerun after sequential generation.
+- **Status:** Resolved pending verification.
+
 ### Startup recovery database unavailability
 - **Issue:** Simulator startup could fail during a temporary database outage and leave recovery dependent on a later order event.
 - **Root cause:** Startup recovery had no bounded retry after the HTTP listener started.
@@ -159,3 +186,29 @@
 - **Regression test:** Concurrency script and official MCP client workflow.
 - **Verification:** Pending until tests execute.
 - **Status:** Unresolved until verification.
+
+## Phase 6.1 verification on 23 December 2026
+
+### Private preview and unsafe model authority
+
+Raw MCP previews contained a confirmation ID and order records contained a confirmation hash. The old turn handler forwarded these structures, and conversation endpoints returned private Prisma fields. A recommendation also had access to every mutation tool. Genie now projects public fields with Zod, stores only safe structured events in messages, excludes challenge and placement inputs from inference, and chooses tool permissions from the user's request. The integration suite checks SSE, history, list, injected tool output, invalid proposals, explicit approvals and replay. The external MCP contract and shared commerce implementation were unchanged.
+
+### Duplicate chat races and interruption
+
+The previous turn lock used separate read, update and message creation operations. The claim now compares the conversation version and creates the user message in the same transaction. Assistant persistence releases only its own turn. Duplicate IDs reuse saved text. The original interruption probe disconnected before the server necessarily submitted placement. The regression probe now disconnects after observing order_placed and verifies one order and recoverable history on retry. A disconnected client that never saw a placement event should retrieve conversation and commerce state before deciding how to proceed.
+
+### Misleading smoke results and token accounting
+
+The previous script accepted SSE error responses as successful HTTP 200 and ran its supposed disabled check under the caller's actual feature flag. It could spend quota twice. The suite now explicitly tests both disabled and unconfigured states, injects a 429 and validates provider usage and tool activity on the optional real recommendation. The handler uses the newest messages once, sums step usage and measures deterministic checkout. The explicit phrase “Yes, place the order.” now uses the trusted controller. See [Phase 6.1 evidence](./PHASE_6_1.md).
+
+### Replacement spice limits
+
+The shared swap service validates diet, allergens, budget and ETA but does not check spice bounds. Genie now checks eligible menu spice levels before submitting a constrained swap. Direct commerce behavior was left unchanged per the phase scope. Direct MCP spice enforcement for swaps remains a separate commerce follow-up.
+
+### Evaluation user creation during an additional integration rerun
+
+One expanded integration rerun returned HTTP 500 at /api/eval/token. A subsequent db:verify and evaluation-user creation succeeded without changing timeouts, credentials or database state manually. There was no diagnostic establishing the cause of the HTTP 500. Previous cold-connection incidents alone do not establish this cause.
+
+### Empty DELETE request in the verification client
+
+The new ownership probe sent a JSON content type with an empty DELETE body. The fixture now sends a JSON content type only with a body. It expects a foreign delete to return 404 and an owner delete to remove only the new empty test conversation.

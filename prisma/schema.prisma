@@ -35,6 +35,18 @@ enum ConfirmationStage {
   HIGH_VALUE_FINAL
 }
 
+enum GenieMessageRole {
+  USER
+  ASSISTANT
+  TOOL
+}
+
+enum GenieApprovalStage {
+  NONE
+  NORMAL
+  HIGH_VALUE_FINAL
+}
+
 model User {
   id               String   @id @default(uuid()) @db.Uuid
   email            String?  @unique
@@ -54,6 +66,7 @@ model User {
   cart             Cart?
   orders           Order[]
   confirmations    OrderConfirmation[]
+  genieConversations GenieConversation[]
 
   @@index([city])
   @@index([isSandbox])
@@ -232,4 +245,49 @@ model OrderStatusHistory {
   order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId, transitionAt])
+}
+
+model GenieConversation {
+  id                     String               @id @default(uuid()) @db.Uuid
+  userId                 String               @db.Uuid
+  title                  String?
+  version                Int                  @default(1)
+  activeTurnId           String?
+  turnStartedAt          DateTime?
+  pendingApprovalStage   GenieApprovalStage   @default(NONE)
+  pendingConfirmationId  String?
+  pendingChallengeId     String?
+  pendingPreviewHash     String?
+  pendingCartVersion     Int?
+  pendingProfileVersion  Int?
+  pendingPreviewExpiresAt DateTime?
+  pendingOrderSnapshot   Json?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  user                   User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages               GenieMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([activeTurnId])
+}
+
+model GenieMessage {
+  id               String            @id @default(uuid()) @db.Uuid
+  conversationId   String            @db.Uuid
+  clientMessageId  String?
+  role             GenieMessageRole
+  content          String
+  structuredEvents Json?
+  inputTokens      Int?
+  outputTokens     Int?
+  totalTokens      Int?
+  mcpToolCalls     Int               @default(0)
+  latencyMs        Int?
+  createdAt        DateTime          @default(now())
+
+  conversation     GenieConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, clientMessageId])
+  @@index([conversationId, createdAt])
 }

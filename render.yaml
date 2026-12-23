@@ -29,6 +29,20 @@ services:
         value: "20"
       - key: ENABLE_ORDER_SIMULATOR
         value: "true"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: "openai/gpt-oss-20b"
+      - key: ENABLE_GENIE
+        value: "false"
+      - key: GENIE_MAX_TOOL_CALLS
+        value: "8"
+      - key: GENIE_MAX_STEPS
+        value: "8"
+      - key: GENIE_REQUEST_TIMEOUT_MS
+        value: "90000"
+      - key: GENIE_MAX_OUTPUT_TOKENS
+        value: "1024"
       - key: SIMULATOR_ACCEPTED_AFTER_SECONDS
         value: "5"
       - key: SIMULATOR_PREPARING_AFTER_SECONDS

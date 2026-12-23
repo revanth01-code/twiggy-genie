@@ -86,7 +86,7 @@ The canonical dataset is in `dataset/`. Run `pnpm dataset:audit`. The catalogue 
 
 ## Phase status
 
-Phase 5 MCP commerce tooling is implemented: all eight mandatory tools plus `update_cart` and `set_order_constraints` use the existing REST/service layer and database-backed authentication. The complete Genie frontend remains later-phase work.
+Phase 6 Genie backend orchestration is implemented: persistent conversations, deterministic confirmation, loopback MCP tool execution, SSE streaming and optional direct Groq inference. The complete visual frontend remains Phase 7 work.
 
 ## Phase 3 REST endpoints
 

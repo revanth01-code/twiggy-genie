@@ -1,0 +1,140 @@
+import { z } from "zod";
+import { prisma } from "../config/prisma.js";
+import { CommerceError } from "../common/errors.js";
+
+export const chatInputSchema = z.object({
+  conversationId: z.string().uuid(),
+  message: z.string().trim().min(1).max(4000),
+  clientMessageId: z.string().trim().min(1).max(128)
+}).strict();
+
+export async function createConversation(userId: string) {
+  return prisma.genieConversation.create({
+    data: { userId },
+    include: { messages: { orderBy: { createdAt: "asc" } } }
+  });
+}
+
+export async function listConversations(userId: string, page: number, limit: number) {
+  const [items, total] = await Promise.all([
+    prisma.genieConversation.findMany({
+      where: { userId },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } }
+    }),
+    prisma.genieConversation.count({ where: { userId } })
+  ]);
+  return { items: items.map(publicConversation), page, limit, total };
+}
+
+export async function getConversation(userId: string, conversationId: string) {
+  const conversation = await prisma.genieConversation.findFirst({
+    where: { id: conversationId, userId },
+    include: { messages: { orderBy: { createdAt: "asc" } } }
+  });
+  if (!conversation) {
+    throw new CommerceError("NOT_FOUND", "Conversation not found", 404);
+  }
+  return conversation;
+}
+
+export async function deleteConversation(userId: string, conversationId: string) {
+  const conversation = await prisma.genieConversation.findFirst({
+    where: { id: conversationId, userId }
+  });
+  if (!conversation) {
+    throw new CommerceError("NOT_FOUND", "Conversation not found", 404);
+  }
+  await prisma.genieConversation.delete({ where: { id: conversationId } });
+  return { success: true };
+}
+
+export async function beginTurn(
+  userId: string,
+  conversationId: string,
+  clientMessageId: string,
+  content: string
+) {
+  const conversation = await prisma.genieConversation.findFirst({
+    where: { id: conversationId, userId }
+  });
+  if (!conversation) {
+    throw new CommerceError("NOT_FOUND", "Conversation not found", 404);
+  }
+  const existing = await prisma.genieMessage.findUnique({
+    where: {
+      conversationId_clientMessageId: { conversationId, clientMessageId }
+    }
+  });
+  if (existing) {
+    const assistant = await prisma.genieMessage.findFirst({
+      where: { conversationId, createdAt: { gt: existing.createdAt } },
+      orderBy: { createdAt: "asc" }
+    });
+    return { duplicate: true as const, conversation, existing, assistant: assistant?.role === "ASSISTANT" ? assistant : null };
+  }
+  const staleActiveTurn =
+    conversation.activeTurnId &&
+    conversation.turnStartedAt &&
+    conversation.turnStartedAt.getTime() < Date.now() - 120_000;
+  if (conversation.activeTurnId && !staleActiveTurn) {
+    throw new CommerceError("CONCURRENT_TURN", "A turn is already in progress", 409);
+  }
+  await prisma.$transaction(async tx => {
+    const claimed = await tx.genieConversation.updateMany({
+      where: { id: conversationId, userId, version: conversation.version },
+      data: { activeTurnId: clientMessageId, turnStartedAt: new Date(), version: { increment: 1 } }
+    });
+    if (!claimed.count) throw new CommerceError("CONCURRENT_TURN", "Conversation changed", 409);
+    await tx.genieMessage.create({
+      data: { conversationId, clientMessageId, role: "USER", content, mcpToolCalls: 0 }
+    });
+  });
+  return { duplicate: false as const };
+}
+
+export function publicConversation(row: Awaited<ReturnType<typeof getConversation>>) {
+  const { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt } = row;
+  return { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt };
+}
+
+export async function persistAssistantMessage(
+  conversationId: string,
+  clientMessageId: string,
+  content: string,
+  usage: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    mcpToolCalls: number;
+    latencyMs: number;
+  },
+  structuredEvents: unknown
+) {
+  await prisma.$transaction([
+    prisma.genieMessage.create({
+      data: {
+        conversationId,
+        role: "ASSISTANT",
+        content,
+        structuredEvents: structuredEvents as object,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
+        mcpToolCalls: usage.mcpToolCalls,
+        latencyMs: usage.latencyMs
+      }
+    }),
+    prisma.genieConversation.update({
+      where: { id: conversationId, activeTurnId: clientMessageId },
+      data: {
+        activeTurnId: null,
+        turnStartedAt: null,
+        updatedAt: new Date()
+      }
+    })
+  ]);
+}
+

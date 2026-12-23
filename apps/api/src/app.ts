@@ -15,6 +15,7 @@ import { registerMenuRoutes } from "./menus/menu.routes.js";
 import { registerCartRoutes } from "./cart/cart.routes.js";
 import { CommerceError } from "./common/errors.js";
 import { registerOrderRoutes } from "./orders/order.routes.js";
+import { registerGenieRoutes } from "./genie/genie.routes.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const env = readEnvironment();
@@ -75,6 +76,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerMenuRoutes(app);
   await registerCartRoutes(app);
   await registerOrderRoutes(app);
+  await registerGenieRoutes(app);
   await registerMcpRoutes(app, env.jwtSecret);
   return app;
 }

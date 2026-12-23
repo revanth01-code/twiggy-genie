@@ -46,6 +46,15 @@ Use Haversine distance, 20 km/h initial delivery speed and maximum dish preparat
 - High-value totals strictly above Rs. 2,000 require separate challenge and final-preview stages.
 - Placement and replay protection use serializable transactions and a unique confirmation/order relationship.
 - The one-backend-instance simulator uses persisted `nextTransitionAt` timestamps and no external queue.
+
+## Phase 6 decisions
+
+- AI SDK 7.1.18 and direct `@ai-sdk/groq` 4.0.101 use Groq directly, not AI Gateway.
+- Genie uses the existing official MCP client and loopback Streamable HTTP transport.
+- `place_order` is excluded from model-executable tools.
+- Conversations, messages and private pending approval state are persisted in Neon.
+- Confirmation approval is deterministic and separate from model text classification.
+- SSE is the server-to-client streaming contract.
 - The shared order service wakes the simulator after a newly committed order so REST and MCP placements follow the same lifecycle.
 
 ## Deployment

@@ -26,6 +26,12 @@ Ordinary users use bcrypt password hashes. Evaluation users are sandbox database
 
 The Phase 2 schema contains `User`, `Restaurant` and `Dish`. Phase 3 adds `Cart` and `CartItem`. Phase 4 adds `Order`, `OrderItem`, `OrderConfirmation` and `OrderStatusHistory`. Future `Conversation` models remain for later migrations.
 
+## Genie Phase 6
+
+Genie is implemented as a server-side orchestrator in the existing Fastify service. Each turn uses a request-scoped official MCP client, the authenticated bearer token and an allowlisted set of commerce tools. `place_order` is never exposed to the model.
+
+`GenieConversation` and `GenieMessage` persist ownership, turn serialization, message history and private pending-approval state. SSE events carry text and safe tool/state summaries. Confirmation approval is deterministic and cart/profile changes invalidate pending previews.
+
 ## Confirmation safety
 
 Later commerce tools must issue cryptographically random, five-minute, single-use confirmation IDs bound to user, cart version, exact items, quantities, constraints, total and address. Money is represented in paise, and previewed totals require explicit approval.
