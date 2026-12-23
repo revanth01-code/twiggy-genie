@@ -9,13 +9,7 @@ export function hashPreviewValue(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-export function isPureApproval(message: string): boolean {
-  const normalized = message.trim().toLowerCase().replace(/[.!]+$/, "");
-  if (!["yes, place the order", "yes place the order", "yes", "y", "confirm", "place the order", "place order", "go ahead", "approve"].includes(normalized)) {
-    return false;
-  }
-  return true;
-}
+export { isPureApproval } from "@twiggy/shared";
 
 export function approvalIncludesModification(message: string): boolean {
   return /\b(two|three|four|five|1|2|3|4|5|swap|change|replace|remove|cancel|budget|address|diet|allergen|quantity|less spicy|spicier)\b/i.test(message);

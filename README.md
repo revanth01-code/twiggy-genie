@@ -124,3 +124,7 @@ Preview tokens are cryptographically random, stored as SHA-256 hashes and expire
 - The public Render backend needs the latest Genie changes before using it with this frontend.
 - The simulator assumes one backend process and does not implement distributed scheduling.
 - Render, Neon, Groq and Cloudflare resources are not configured automatically.
+
+## Phase 8 local verification
+
+Genie can interpret short catalogue requests without inference, recall delivered dishes, and follow simulated deliveries live. The chat supports optional browser dictation and read-aloud. See [Phase 8 acceptance](docs/PHASE_8.md) for verification steps, measurements and limits. No additional service or database migration is needed.

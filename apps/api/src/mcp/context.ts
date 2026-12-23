@@ -10,6 +10,7 @@ export async function loadMcpUser(subject: string): Promise<SafetyUser> {
   return {
     id: user.id,
     city: user.city,
+    address: user.address,
     latitude: user.latitude,
     longitude: user.longitude,
     diet: user.diet,

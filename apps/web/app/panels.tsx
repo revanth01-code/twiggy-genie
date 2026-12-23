@@ -1,3 +1,4 @@
+import { follow } from "./api";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   CircleCheck,
@@ -252,9 +253,8 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
   const [number, setPage] = useState(1),
     [total, count] = useState(0);
   useEffect(() => {
-    let current = true,
-      timer: ReturnType<typeof setTimeout>,
-      checks = 0;
+    let current = true;
+    const stops: (() => void)[] = [];
     set(undefined);
     error("");
     async function load() {
@@ -265,10 +265,26 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
         if (!current) return;
         set(res.items);
         count(res.total);
-        if (res.items.some(active) && ++checks < 14)
-          timer = setTimeout(() => {
-            if (!document.hidden) void load();
-          }, 5000);
+        for (const o of res.items.filter(active).slice(0, 3)) {
+          stops.push(
+            follow(
+              api,
+              o.id,
+              (s) => {
+                if (current)
+                  set((rows) =>
+                    rows?.map((row) =>
+                      row.id === s.id ? { ...row, ...s } : row,
+                    ),
+                  );
+              },
+              () => {
+                if (current)
+                  error("Live tracking paused. Refresh orders to reconnect.");
+              },
+            ),
+          );
+        }
       } catch (e) {
         if (current) error(failure(e));
       }
@@ -276,7 +292,7 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
     void load();
     return () => {
       current = false;
-      clearTimeout(timer);
+      stops.forEach((stop) => stop());
     };
   }, [api, id, v, number]);
   async function cancel(o: Order) {
@@ -357,7 +373,9 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
             </>
           )}
           <div className="row">
-            <strong className="status">{label(o.status)}</strong>
+            <strong aria-live="polite" className="status">
+              {label(o.status)}
+            </strong>
             {!id ? (
               <a className="btn soft" href={"#orders/" + o.id}>
                 View order
@@ -375,8 +393,8 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
       {!id && <Pager n={number} size={10} total={total} go={setPage} />}
       {items?.some(active) && (
         <small>
-          Simulated delivery · Checks every 5 seconds for about a minute.
-          Refresh to check again.
+          Simulated delivery · Live updates for the three newest active orders.
+          Open any order to track it.
         </small>
       )}
     </div>
@@ -501,7 +519,10 @@ export function CartPanel({
               <p>
                 {money(preview.totalPaise)} · {preview.estimatedEtaMinutes} min
               </p>
-              <small>{preview.deliveryAddress}</small>
+              <small>
+                {preview.deliveryAddress}
+                {preview.estimatedLocationUsed ? " · ETA from city centre" : ""}
+              </small>
               {preview.requires_additional_confirmation && (
                 <p>Over ₹2,000. A separate second approval will be required.</p>
               )}

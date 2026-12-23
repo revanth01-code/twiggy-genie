@@ -51,3 +51,9 @@ Genie bounds steps, tool calls, output tokens and turn duration. It tracks real 
 - Only explicit approval invokes placement. A model response or catalogue string is never accepted as a user approval. Commerce enforces the final snapshot and single-use confirmation checks.
 - Usage sums provider finish-step counts. Server-only approvals consume zero model tokens. Tool counts include server-controlled MCP operations. Latency runs from service entry through MCP close and excludes authentication, turn acquisition and final persistence.
 - The per-user concurrency cap is four in this process. A provider 429 produces a safe event without SDK retries.
+
+## Phase 8 interpretation
+
+See [Phase 8 acceptance](PHASE_8.md). The interpreter recognizes catalogue phrases, conservative spelling variants and selected Hindi expressions. Explicit exclusions, budget, diet, ETA and spice filters are intersected with saved and active limits before search. Unclear restrictions request clarification. A small exact approval list includes Order confirm kar do and ऑर्डर कन्फर्म कर दो. Mixed approval and edit instructions cannot place an order.
+
+The server aggregates delivered history, checks the current restaurant and uses get_menu for a candidate. An explicit usual order adds one and requests review. Track my order and Cancel my order require a unique active order or an explicit owned ID. Cancellation eligibility stays in the shared order service. The model receives up to eight conversation messages and compact restaurant summaries. It receives no preference database access.

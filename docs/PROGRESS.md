@@ -172,3 +172,7 @@ The Linux build-then-test sequence exposed generated `dist/tests` being included
 - Exact cause of the originally reported MCP request timeout.
 - Graceful production shutdown verification under Windows.
 - Public Render smoke test and manual MCP Inspector web UI verification, pending a deployed URL.
+
+## Phase 8 · local acceptance
+
+Implemented delivered-history preferences, authenticated pushed order updates, Hinglish ordering, optional speech controls, local meal suggestions, preserved delivery addresses, catalogue spelling interpretation and turn-local search reuse. The original typo now returns three eligible options from one search and zero inference tokens. The [acceptance report](PHASE_8.md) contains measured timings, sandbox isolation checks and the real Groq results. Existing evaluation-token infrastructure is unchanged. No deployment or full evaluation was performed. Final local verification passed 60 source tests, 6 Chrome workflows, the focused integration runs, database checks, typecheck, lint, concurrency, MCP, Genie and both production builds.

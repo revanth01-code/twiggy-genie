@@ -1,9 +1,13 @@
+import { exclusions } from "./query.js";
 import type { ToolSet } from "ai";
 
 export function turnIntent(message: string) {
   const text = message.trim().replace(/^(?:yes,?\s+(?:but\s+)?|please\s+)/i, "");
-  if (/^(?:show|recommend|find|suggest|what|which|can|could|would|don't|do not)\b/i.test(text) ||
-      /\b(?:don't|do not|without ordering|recommend|suggest)\b/i.test(text)) return "read";
+  if (
+    /^(?:show|recommend|find|suggest|what|which|can|could|would|don't|do not)\b/i.test(text) ||
+    /\b(?:don't|do not|without ordering|recommend|suggest)\b/i.test(text)
+  )
+    return "read";
   if (/^(?:order something|order)[.?!]*$/i.test(text)) return "clarify";
   if (/^(?:order|add|buy)\b/i.test(text)) return "add";
   if (/^(?:make it|set quantity|change quantity)\b/i.test(text)) return "set_quantity";
@@ -12,7 +16,8 @@ export function turnIntent(message: string) {
   if (/^clear (?:my |the )?cart[.!]?$/i.test(text)) return "clear";
   if (/^cancel (?:my |the )?order\b/i.test(text)) return "cancel";
   if (/^(?:preview|checkout|check out)\b/i.test(text)) return "preview";
-  if (/^(?:it|that|do it|order something|maybe|change it|something|order)[.?!]*$/i.test(text)) return "clarify";
+  if (/^(?:it|that|do it|order something|maybe|change it|something|order)[.?!]*$/i.test(text))
+    return "clarify";
   return "read";
 }
 
@@ -38,9 +43,15 @@ export function restrictions(message: string) {
   const max = message.match(/(?:under|budget(?: of)?|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+)/i)?.[1];
   const eta = message.match(/within\s+(\d+)\s*min/i)?.[1];
   return {
-    ...(/\bjain\b/i.test(message) ? { diet: "jain" } :
-      /\bveg(?:etarian)?\b/i.test(message) && !/non[- ]?veg/i.test(message) ? { diet: "veg" } : {}),
-    ...(/\bno peanuts?\b/i.test(message) ? { excluded_allergens: ["peanut"] } : {}),
+    ...(/\bjain\b/i.test(message)
+      ? { diet: "jain" }
+      : /\bveg(?:etarian)?\b/i.test(message) && !/non[- ]?veg/i.test(message)
+        ? { diet: "veg" }
+        : /\beggetarian\b/i.test(message)
+          ? { diet: "eggetarian" }
+          : {}),
+    ...(exclusions(message).length ? { excluded_allergens: exclusions(message) } : {}),
+    ...(/less spicy/i.test(message) ? { max_spice_level: 2 } : {}),
     ...(max ? { max_total: Number(max) } : {}),
     ...(eta ? { max_eta: Number(eta) } : {}),
     ...(/\bspicy\b/i.test(message) && !/\b(?:not|less) spicy\b/i.test(message) ? { min_spice_level: 3 } : {})

@@ -1,3 +1,4 @@
+import {closeOrderStreams} from "./orders/order-events.js";
 import { buildApp } from "./app.js";
 import { readEnvironment } from "./config/env.js";
 import { disconnectDatabase } from "./config/prisma.js";
@@ -56,6 +57,7 @@ async function start(): Promise<void> {
     shuttingDown = true;
     const startedAt = performance.now();
     app.log.info({ signal, event: "started" }, "application shutdown");
+    closeOrderStreams();
     const simulatorStopped = simulator
       ? await shutdownStage("order_simulator", () => simulator.stop())
       : true;

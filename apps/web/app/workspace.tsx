@@ -1,3 +1,5 @@
+import { Voice, Speak } from "./voice";
+import { follow, type Api } from "./api";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
@@ -18,7 +20,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import { genieEventSchema } from "@twiggy/shared";
+import { genieEventSchema, isPureApproval } from "@twiggy/shared";
 import { z } from "zod";
 import {
   approval,
@@ -150,6 +152,12 @@ function Activity({ events, live }: { events: Event[]; live: boolean }) {
               <CircleAlert size={15} />
             )}
             {tools[c.toolName] ?? c.toolName} · {state}
+            {result?.event === "tool_result" &&
+              result.data.elapsedMs != null &&
+              " · " + result.data.elapsedMs + " ms"}
+            {result?.event === "tool_result" &&
+              result.data.total != null &&
+              " · " + result.data.total + " matches"}
           </p>
         );
       })}
@@ -161,9 +169,68 @@ function Activity({ events, live }: { events: Event[]; live: boolean }) {
     </details>
   );
 }
-function Message({ line, live = false }: { line: Line; live?: boolean }) {
+function Delivery({ api, id }: { api: Api; id: string }) {
+  const [status, set] = useState("Checking delivery…");
+  useEffect(
+    () =>
+      follow(
+        api,
+        id,
+        (s) => set(s.status.replaceAll("_", " ").toLowerCase()),
+        () => set("Live updates paused. Open tracking to reconnect."),
+      ),
+    [api, id],
+  );
+  return <p role="status">Delivery · {status}</p>;
+}
+function Meal({ pick }: { pick: (s: string) => void }) {
+  const h = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date()),
+  );
+  const [meal, dish] =
+    h < 11
+      ? ["Breakfast", "Idli Sambar"]
+      : h < 16
+        ? ["Lunch", "Veg Thali"]
+        : h < 19
+          ? ["Evening snack", "Pav Bhaji"]
+          : ["Dinner", "Dal Makhani"];
+  return (
+    <div className="shortcuts">
+      <button className="minor" onClick={() => pick("Mera usual order batao.")}>
+        My usual
+      </button>
+      <button className="minor" onClick={() => pick(dish!)}>
+        {meal} · {dish}
+      </button>
+    </div>
+  );
+}
+function Message({
+  line,
+  live = false,
+  api,
+  previous,
+  edit,
+  retry,
+  track,
+}: {
+  line: Line;
+  live?: boolean;
+  api: Api;
+  previous?: Line;
+  edit: (s: string) => void;
+  retry: (s: string) => void;
+  track: boolean;
+}) {
   const error = line.events.find((e) => e.event === "error");
-  const placed = line.events.find((e) => e.event === "order_placed");
+  const placed = line.events.find(
+    (e) => e.event === "order_placed" || e.event === "order_tracked",
+  );
   const receipt = z
     .object({ id: z.string().uuid(), totalPaise: z.number() })
     .safeParse(placed?.data.order);
@@ -183,9 +250,32 @@ function Message({ line, live = false }: { line: Line; live?: boolean }) {
         </small>
         <Activity events={line.events} live={live} />
         {error ? (
-          <p role="alert">{explain(error.data.code, error.data.message)}</p>
+          <>
+            {line.text.split(error.data.message)[0] && (
+              <p>{line.text.split(error.data.message)[0]}</p>
+            )}
+            <p role="alert">{explain(error.data.code, error.data.message)}</p>
+            {previous?.mine && error.data.retryableRead && !live && (
+              <button className="minor" onClick={() => retry(previous.text)}>
+                Retry search
+              </button>
+            )}
+          </>
         ) : (
           line.text && <p>{line.text}</p>
+        )}
+        {!line.mine && !live && line.text && !error && (
+          <Speak text={line.text} />
+        )}
+        {!line.mine &&
+          previous?.mine &&
+          line.text.startsWith("Assuming you meant ") && (
+            <button className="minor" onClick={() => edit(previous.text)}>
+              Correct my search
+            </button>
+          )}
+        {receipt.success && track && (
+          <Delivery api={api} id={receipt.data.id} />
         )}
         {preview.success && (
           <div className="summary">
@@ -197,9 +287,14 @@ function Message({ line, live = false }: { line: Line; live?: boolean }) {
             ))}
             <b>
               {money(preview.data.totalPaise)} ·{" "}
-              {preview.data.estimatedEtaMinutes} min
+              {preview.data.estimatedEtaMinutes} min estimate
             </b>
-            <small>{preview.data.deliveryAddress}</small>
+            <small>
+              {preview.data.deliveryAddress}
+              {preview.data.estimatedLocationUsed
+                ? " · ETA from city centre"
+                : ""}
+            </small>
           </div>
         )}
         {receipt.success && (
@@ -288,6 +383,7 @@ export default function Workspace({
     log = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null),
     guard = useRef(false);
+  const streamError = useRef<string>("");
   const alive = useRef(true),
     expire = useRef(logout);
   const api = useMemo(
@@ -349,6 +445,17 @@ export default function Workspace({
         count(data.total);
         showCart(c);
         select(t);
+        if (
+          streamError.current &&
+          t &&
+          messages(t)
+            .at(-1)
+            ?.events.some(
+              (e) => e.event === "error" && e.data.code === streamError.current,
+            )
+        )
+          error("");
+        streamError.current = "";
         lock(false);
       })
       .catch((e) => {
@@ -407,11 +514,7 @@ export default function Workspace({
   function send(value: string, button = false) {
     const msg = value.trim();
     if (!msg || blocked) return;
-    const approving =
-      button ||
-      /^(yes(,? place the order)?|y|confirm|place (the )?order|go ahead|approve)[.!]*$/i.test(
-        msg,
-      );
+    const approving = button || isPureApproval(msg);
     if (
       approving &&
       (!preview || Date.parse(preview.expires_at) <= Date.now())
@@ -466,6 +569,7 @@ export default function Workspace({
             event.data.conversationId !== cid
           )
             throw new Error("Conversation changed.");
+          if (event.event === "error") streamError.current = event.data.code;
           if (event.event === "cart_updated")
             showCart(cartSchema.parse(event.data.cart));
           if (event.event === "text_delta")
@@ -667,6 +771,12 @@ export default function Workspace({
                     <em>craving today?</em>
                   </h1>
                   <p>Tell me about a dish, a budget or a delivery time.</p>
+                  <Meal
+                    pick={(q) => {
+                      write(q);
+                      input.current?.focus();
+                    }}
+                  />
                   <Prompts
                     pick={(q) => {
                       write(q);
@@ -676,8 +786,30 @@ export default function Workspace({
                 </div>
               ) : (
                 <div className="messages">
-                  {[...lines, ...live].map((l) => (
-                    <Message key={l.id} line={l} live={live.includes(l)} />
+                  {[...lines, ...live].map((l, i, all) => (
+                    <Message
+                      key={l.id}
+                      line={l}
+                      live={live.includes(l)}
+                      previous={all[i - 1]}
+                      api={api}
+                      track={
+                        all
+                          .slice(i + 1)
+                          .filter((a) =>
+                            a.events.some(
+                              (e) =>
+                                e.event === "order_placed" ||
+                                e.event === "order_tracked",
+                            ),
+                          ).length < 3
+                      }
+                      edit={(q) => {
+                        write(q);
+                        input.current?.focus();
+                      }}
+                      retry={(q) => send(q)}
+                    />
                   ))}
                 </div>
               )}
@@ -689,6 +821,11 @@ export default function Workspace({
                   {money(preview.totalPaise)} →
                 </button>
               )}
+              <Voice
+                key={(chatId ?? "new") + String(busy)}
+                disabled={blocked}
+                write={write}
+              />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

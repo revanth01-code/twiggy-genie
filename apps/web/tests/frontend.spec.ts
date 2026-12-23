@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const shot = async (p: Page, name: string) => {
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({
-    path: "../../docs/screenshots/" + name + ".png",
+    path: join(process.env.SHOTS_DIR ?? "../../docs/screenshots",name + ".png"),
     fullPage: true,
     animations: "disabled",
   });
@@ -164,7 +165,15 @@ test("real Groq browser order", async ({ page: p }) => {
     p.getByRole("log").getByText("Your order was placed successfully."),
   ).toBeVisible();
   expect(calls).toHaveLength(1);
+  await expect(
+    p
+      .getByRole("status")
+      .filter({
+        hasText: /Delivery · (accepted|preparing|out for delivery|delivered)/,
+      }),
+  ).toBeVisible();
   await p.getByText("Track order · ₹544").click();
+  await expect(p.locator(".order")).toContainText("Test Kitchen, Bengaluru");
   await expect(p.locator(".timeline .done").nth(1)).toBeVisible();
   await shot(p, "tracking");
   await p.getByText("All orders").click();
@@ -278,4 +287,45 @@ test("stale tab, cancellation, conversation deletion and expired session", async
   expect(
     await p.evaluate(() => sessionStorage.getItem("twiggy.session") === null),
   ).toBe(true);
+});
+
+test("voice controls handle permission denial and editable transcripts, then correct a real search", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    let attempts = 0;
+    class Recognition {
+      onerror?: (e: { error: string }) => void;
+      onresult?: (e: { results: { transcript: string }[][] }) => void;
+      onend?: () => void;
+      start() {
+        if (++attempts === 1)
+          queueMicrotask(() => this.onerror?.({ error: "not-allowed" }));
+      }
+      abort() {}
+      stop() {
+        this.onresult?.({
+          results: [[{ transcript: "order confirm kar do" }]],
+        });
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Recognition });
+  });
+  await account(p);
+  await p.setViewportSize({ width: 375, height: 812 });
+  const box = p.getByLabel("Message Genie");
+  await box.fill("");
+  await button(p, "Dictate").click();
+  await expect(p.getByText(/Microphone permission denied/)).toBeVisible();
+  await p.getByLabel("Dictation language").selectOption("hi-IN");
+  await button(p, "Dictate").click();
+  await button(p, "Listening · Stop").click();
+  await expect(box).toHaveValue("order confirm kar do");
+  await expect(p.locator(".message")).toHaveCount(0);
+  await send(p, "noeth indian");
+  await expect(p.getByText(/Assuming you meant North Indian/)).toBeVisible();
+  await button(p, "Correct my search").click();
+  await expect(box).toHaveValue("noeth indian");
+  await fits(p);
 });

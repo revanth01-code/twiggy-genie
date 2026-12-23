@@ -24,10 +24,10 @@ export function parseEvents(raw: string) {
 
 export async function fixture(budget = 600, diet = "veg") {
   const headers = { "content-type": "application/json", authorization: "" };
-  async function request(path: string, body?: unknown, method?: "DELETE") {
+  async function request(path: string, body?: unknown, method?: "DELETE" | "PATCH") {
     return fetch(base + "/api/" + path, {
       headers: body === undefined ? { authorization: headers.authorization } : headers, method,
-      ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }) });
+      ...(body === undefined ? {} : { method: method??"POST", body: JSON.stringify(body) }) });
   }
   async function json(path: string, body?: unknown) {
     const response = await request(path, body);

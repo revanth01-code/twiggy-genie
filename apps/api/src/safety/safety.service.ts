@@ -4,6 +4,7 @@ import type { Diet, VegType } from "../generated/prisma/client.js";
 
 export interface SafetyUser {
   id: string;
+  address?: string | null;
   city: string;
   latitude: number | null;
   longitude: number | null;

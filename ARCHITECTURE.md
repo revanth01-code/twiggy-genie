@@ -47,3 +47,9 @@ Cloudflare Pages will serve the static frontend. Render will host one Fastify se
 ## Phase 7 browser application
 
 The current static client in apps/web supersedes the early landing page. Next.js exports the root route. Hash navigation handles authenticated workspace state and runtime IDs. The browser uses a typed HTTP client and shared SSE schema. It never connects to MCP or Groq directly. Conversation reads expose only public preview revisions and turn activity alongside saved messages. The server compares the browser's preview version after claiming the turn. Commerce still owns availability, constraints, totals, snapshot checks and placement. See [frontend architecture](./docs/FRONTEND.md).
+
+## Phase 8 request and order lifecycle
+
+The authenticated turn service keeps original user text and computes a separate interpretation. Exact consent checks always use the original text. Short recognized searches, history recall, tracking and cancellation use deterministic routing. Model-directed searches and direct searches share the same filter intersection and request-local read reuse. Only catalogue labels come from the checked-in vocabulary. MCP supplies current eligibility and prices. Preference aggregation reads up to 30 delivered orders for the subject, separate from explicit safety settings. No history query tool is exposed.
+
+Shared order writes publish a minimal event after commit. The single-process simulator writes the status and history together with a conditional previous-state check. An authenticated stream subscribes before reading its snapshot, buffers commits and suppresses duplicate or older history lengths. PostgreSQL remains authoritative across restarts. Clients fetch the complete current history on reconnect. No browser-side transition timer is used.

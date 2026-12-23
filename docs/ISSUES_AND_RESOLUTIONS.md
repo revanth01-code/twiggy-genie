@@ -226,3 +226,11 @@ The confirm endpoint and the follow-up approval are separate requests. A concurr
 ### Static layout and stream recovery
 
 An initial 768px check found that decorative rotation widened the page. Adjusted the hero geometry and centered the mobile action. Playwright checks 375, 768, 1024 and 1440px. A truncated placement response now triggers reads of the cart, conversation and recent order before further actions. The browser regression test verifies one placement request and persisted recovery. The earlier evaluation-token HTTP 500 remains unattributed.
+
+## Phase 8 · rate limits, addresses and status delivery
+
+The stored noeth indian turn recorded three successful restaurant calls followed by a streamed provider limit. Historical arguments and quota type are unavailable. See [the measured comparison](PHASE_8.md). Direct catalogue matching, per-turn read reuse and partial results reduce exposure to provider limits.
+
+Both authenticated user projections omitted the address and deliveryLocation always set it to null. The checkout reconstruction also needed the saved address. Preserve it independently of fallback coordinates and bind it to the existing versioned snapshot. The integration suite verifies stale address rejection. Restaurant and menu queries now combine both spice bounds and restaurant summaries check ETA for each dish. The simulator now commits status and history together before publication. The historical evaluation-token 500 has no confirmed diagnosis. The endpoint and its timeouts are unchanged.
+
+The first delegated Hinglish run asked for extra permission. A compact shortlist reduced token consumption but did not reliably produce the requested preview. The explicit single-serving grammar now allows a single model selection step over a server-checked eligible menu, with only add_to_cart available. A negative fixture verifies the tool restriction and an out-of-menu ID. A separate browser regression showed that stripping spice and allergen fields from a preselected menu caused unnecessary questions. Restoring the structured eligibility data allowed the real two-turn checkout to reach the expected preview.

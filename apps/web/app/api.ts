@@ -59,6 +59,7 @@ export const previewSchema = z.object({
   totalPaise: num,
   estimatedEtaMinutes: num,
   deliveryAddress: str,
+  estimatedLocationUsed: z.boolean().optional(),
   expires_at: str.datetime(),
   requires_additional_confirmation: z.boolean(),
 });
@@ -135,7 +136,8 @@ export const friendly: Record<string, string> = {
   GENIE_NOT_CONFIGURED: "Genie is unavailable. Browse the menu or try later.",
   GENIE_PROVIDER_ERROR:
     "Genie couldn’t respond. Your cart and orders are still available.",
-  GENIE_RATE_LIMITED: "Genie is busy. Wait a minute before trying again.",
+  GENIE_RATE_LIMITED:
+    "The AI provider is busy (rate limit). Try again shortly.",
   GENIE_TIMEOUT: "Genie timed out. Check the latest cart before continuing.",
   BUDGET_EXCEEDED: "This would exceed your budget. Try a smaller quantity.",
   ALLERGEN_VIOLATION:
@@ -191,6 +193,8 @@ export function client(token = "", expire = () => {}) {
     const detail = z
       .object({ error: z.object({ code: str, message: str }) })
       .safeParse(await response.json().catch(() => null));
+    if (response.status === 429)
+      throw new Error("Genie is busy with other requests. Try again shortly.");
     if (response.status >= 500)
       throw new Error(
         "The service isn’t ready yet. Wait a moment and refresh.",
@@ -219,6 +223,31 @@ export function client(token = "", expire = () => {}) {
         );
       return result.data;
     },
+    async watch(
+      id: string,
+      signal: AbortSignal,
+      update: (snapshot: Status) => void,
+    ) {
+      const response = await request(
+        "orders/" + id + "/events",
+        "GET",
+        undefined,
+        signal,
+      );
+      if (
+        !response.body ||
+        !response.headers.get("content-type")?.startsWith("text/event-stream")
+      )
+        throw new Error("Missing order stream");
+      await readStream(
+        response.body,
+        () => {},
+        (snapshot) => {
+          if (snapshot.id !== id) throw new Error("Order changed");
+          update(snapshot);
+        },
+      );
+    },
     async chat(
       body: unknown,
       signal: AbortSignal,
@@ -241,9 +270,45 @@ export function client(token = "", expire = () => {}) {
 }
 export type Api = ReturnType<typeof client>;
 
+const statusFrame = z.object({
+  event: z.literal("order_status"),
+  data: order.pick({
+    id: true,
+    status: true,
+    totalPaise: true,
+    estimatedEtaMinutes: true,
+    statusHistory: true,
+  }),
+});
+type Status = z.infer<typeof statusFrame>["data"];
+export function follow(
+  api: Api,
+  id: string,
+  update: (s: Status) => void,
+  failed: () => void,
+) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  async function connect(attempt: number) {
+    try {
+      await api.watch(id, controller.signal, update);
+    } catch {
+      if (controller.signal.aborted) return;
+      if (attempt >= 3) return failed();
+      timer = setTimeout(() => void connect(attempt + 1), 1000 * 2 ** attempt);
+    }
+  }
+  void connect(0);
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+}
+
 export async function readStream(
   stream: ReadableStream<Uint8Array>,
   append: (event: Event) => void,
+  status?: (s: Status) => void,
 ) {
   const reader = stream.getReader(),
     decoder = new TextDecoder("utf-8", { fatal: true });
@@ -260,6 +325,15 @@ export async function readStream(
       if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
     }
     if (!data.length) return;
+    if (status) {
+      const { data: s } = statusFrame.parse({
+        event,
+        data: JSON.parse(data.join("\n")),
+      });
+      status(s);
+      end = s.status === "DELIVERED" || s.status === "CANCELLED";
+      return;
+    }
     const parsed = genieEventSchema.parse({
       id,
       event,
@@ -283,6 +357,7 @@ export async function readStream(
       }
     }
   } finally {
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   if (issue) throw new Error(issue);

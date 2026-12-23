@@ -7,15 +7,24 @@ import { z } from "zod";
 const fetchReal = globalThis.fetch;
 let proposal: { name: string; args: Record<string, unknown> } | undefined;
 let rateLimit = false;
+let repeatSearch = false;
 
 // Only the inference HTTP boundary is simulated. All SDK validation, MCP and DB operations run normally.
 const simulated: typeof fetch = async (url, init) => {
   const target = new URL(url instanceof Request ? url.url : String(url));
   if (target.hostname === "127.0.0.1") return fetchReal(url, init);
   check(target.hostname === "api.groq.com", "unexpected provider");
+  if(proposal?.args.dish_id==="D9999"){
+    const request=z.object({tool_choice:z.literal("required"),tools:z.array(z.object({function:z.object({name:z.literal("add_to_cart")})})).length(1)});
+    check(request.safeParse(JSON.parse(String(init?.body))).success,"restricted selection");
+  }
   if (rateLimit) return Response.json({ error: { message: "quota", type: "rate_limit_error" } }, { status: 429 });
   const tool = proposal;
   proposal = undefined;
+  if(repeatSearch&&tool){
+    if(tool.args.cuisine==="North Indian")proposal={name:tool.name,args:{cuisine:" north   indian "}};
+    else rateLimit=true;
+  }
   const chunk = (delta: object, finish_reason: string | null) => "data: " + JSON.stringify({
     id: "chatcmpl-test", object: "chat.completion.chunk", created: 1, model: "test",
     choices: [{ index: 0, delta, finish_reason }]
@@ -74,6 +83,23 @@ async function safety() {
       check(injected && !attack.calls.includes("place_order") && !attack.data("order_placed") &&
         (await f.state()).pendingApprovalStage === "NONE", "injected output");
     } finally { GenieMcpClient.prototype.callTool = original; }
+    repeatSearch=true;
+    const repeated=await propose("Find food","search_restaurants",{cuisine:"North Indian"});
+    repeatSearch=false;
+    rateLimit=false;
+    check(repeated.calls.length===1&&repeated.text.includes("₹"),"deduplicated normalized searches");
+    try{
+      GenieMcpClient.prototype.callTool=async function(name,args){
+        const result=await original.call(this,name,args);
+        if(name==="search_restaurants")rateLimit=true;
+        return result;
+      };
+      const partial=await propose("Show restaurants","search_restaurants",{cuisine:"North Indian"});
+      check(partial.error==="GENIE_RATE_LIMITED"&&partial.data("error")?.providerStatus===429&&partial.text.includes("Partial response")&&partial.text.includes("₹"),"partial authoritative results");
+    }finally{rateLimit=false;GenieMcpClient.prototype.callTool=original;}
+    const hinglish=await propose("Bhai 300 ke andar kuch spicy veg mangwa do.","add_to_cart",add("D9999"));
+    check(hinglish.error==="INVALID_TOOL_ARGUMENTS"&&!hinglish.calls.includes("add_to_cart"),"delegated choice allowlist");
+    await f.tool("update_cart",{operation:"clear"});
     await propose("Recommend a dosa", "add_to_cart", add("D2114"));
     await propose("Order now", "place_order", {});
     await propose("Order dosa", "add_to_cart", add("D2114", -1));

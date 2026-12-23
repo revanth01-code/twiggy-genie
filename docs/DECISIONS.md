@@ -84,3 +84,7 @@ Cloudflare Pages serves static frontend assets. Render hosts one Fastify instanc
 - Confirmation preflight and execution carry the same public version and message ID. The server rechecks the version after claiming the chat turn. A high-value challenge cannot approve itself.
 - Store the commerce-issued cart and profile revisions in the existing pending fields. This avoids relying on an earlier view_cart event for standalone previews.
 - Shared cart logic applies identical minimum and maximum spice checks on additions and replacements. No MCP schema or migration changed.
+
+## Phase 8 · bounded memory and local event delivery
+
+Derive signals per request from recent delivered orders. Require a repeated dish for a usual, use recency to break ties and check eligibility again before adding one serving. Saved restrictions take precedence. The static catalogue is small enough for bounded edit distance and a source test verifies label parity. Reuse normalized search promises within a turn, never across accounts or mutations. Use authenticated fetch streams so credentials stay out of URLs. One process owns live notifications. Browser speech is optional and writes only to an editable draft.

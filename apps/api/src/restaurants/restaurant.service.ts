@@ -68,9 +68,8 @@ export async function searchRestaurants(
     ...(effectiveDietValue === "eggetarian" ? { vegType: { in: ["veg", "egg"] } } : {}),
     ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {}),
     ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
-    ...(constraints.minSpiceLevel !== undefined ? { spiceLevel: { gte: constraints.minSpiceLevel } } : {}),
-    ...(constraints.maxSpiceLevel !== undefined ? { spiceLevel: { lte: constraints.maxSpiceLevel } } : {}),
-    ...(parsed.query ? { name: { contains: parsed.query, mode: "insensitive" } } : {})
+    spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
+
   };
 
   const restaurants = await prisma.restaurant.findMany({
@@ -81,7 +80,7 @@ export async function searchRestaurants(
       ...(parsed.query ? {
         OR: [
           { name: { contains: parsed.query, mode: "insensitive" } },
-          { dishes: { some: dishFilters } }
+          { dishes: { some: { ...dishFilters,name:{contains:parsed.query,mode:"insensitive"} } } }
         ]
       } : {}),
       ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {}),
@@ -101,7 +100,10 @@ export async function searchRestaurants(
   const candidates = restaurants
     .map((restaurant) => {
       const eligibleDishes = restaurant.dishes.filter((dish) =>
-        !exclusions.some((allergen) => dish.allergens.includes(allergen))
+        (!parsed.query||restaurant.name.toLowerCase().includes(parsed.query.toLowerCase())||dish.name.toLowerCase().includes(parsed.query.toLowerCase())) &&
+        !exclusions.some((allergen) => dish.allergens.includes(allergen)) &&
+        (constraints.maxEtaMinutes === undefined || estimatedEtaMinutes(restaurant.latitude, restaurant.longitude,
+          userLocation.latitude, userLocation.longitude, dish.prepMinutes) <= constraints.maxEtaMinutes)
       );
       if (eligibleDishes.length === 0) return null;
       const distance = haversineDistanceKm(

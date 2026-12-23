@@ -129,3 +129,7 @@ No deployment was performed. The existing public Render API does not yet include
 - Set `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-snaw.onrender.com` in the Pages build environment. Rebuild after changing it. Do not place server credentials on Pages.
 - Configure the API FRONTEND_URL with the exact deployed HTTPS origin, without a path or trailing slash. Enable Genie and its existing provider configuration only on the backend.
 - Verify health, readiness, authenticated chat, CORS, history and checkout on the deployed pair before release. See [frontend guide](./FRONTEND.md) for local checks.
+
+## Phase 8 streaming requirements
+
+Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. No new secrets, services or paid upgrades are required.

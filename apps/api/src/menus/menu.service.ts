@@ -83,8 +83,7 @@ export async function getMenu(
       restaurantId,
       ...(parsed.query ? { name: { contains: parsed.query, mode: "insensitive" } } : {}),
       ...(parsed.jain_friendly !== undefined ? { jainFriendly: parsed.jain_friendly === "true" } : {}),
-      ...(constraints.minSpiceLevel !== undefined ? { spiceLevel: { gte: constraints.minSpiceLevel } } : {}),
-      ...(constraints.maxSpiceLevel !== undefined ? { spiceLevel: { lte: constraints.maxSpiceLevel } } : {}),
+      spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
       ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
       ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {})
     },
@@ -182,8 +181,7 @@ export async function searchDishes(
       } : {}) },
       ...(parsed.query ? { name: { contains: parsed.query, mode: "insensitive" } } : {}),
       ...(parsed.jain_friendly !== undefined ? { jainFriendly: parsed.jain_friendly === "true" } : {}),
-      ...(constraints.minSpiceLevel !== undefined ? { spiceLevel: { gte: constraints.minSpiceLevel } } : {}),
-      ...(constraints.maxSpiceLevel !== undefined ? { spiceLevel: { lte: constraints.maxSpiceLevel } } : {}),
+      spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
       ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
       ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {})
     },

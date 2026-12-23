@@ -1,3 +1,4 @@
+import { published } from "../orders/order-events.js";
 import { prisma } from "../config/prisma.js";
 import { readEnvironment } from "../config/env.js";
 import { nextStatus, nextTransitionTime } from "./transition-policy.js";
@@ -132,33 +133,44 @@ export class OrderSimulator {
         while (nextAt && nextAt <= now) {
           const target = nextStatus(status);
           if (!target) break;
-          const result = await prisma.order.updateMany({
-            where: { id: order.id, status },
-            data: { status: target, nextTransitionAt: nextTransitionTime(target, order.placedAt) }
+          const previous = status;
+          const snapshot = await prisma.$transaction(async (tx) => {
+            const result = await tx.order.updateMany({
+              where: { id: order.id, status: previous },
+              data: {
+                status: target,
+                nextTransitionAt: nextTransitionTime(target, order.placedAt),
+                ...(target === "DELIVERED" ? { deliveredAt: now } : {})
+              }
+            });
+            if (!result.count) return null;
+            await tx.orderStatusHistory.create({
+              data: {
+                orderId: order.id,
+                status: target,
+                transitionAt: nextTransitionTime(previous, order.placedAt) ?? now
+              }
+            });
+            return tx.order.findUniqueOrThrow({
+              where: { id: order.id },
+              select: {
+                id: true,
+                status: true,
+                totalPaise: true,
+                estimatedEtaMinutes: true,
+                statusHistory: {
+                  orderBy: { transitionAt: "asc" },
+                  select: { status: true, transitionAt: true }
+                }
+              }
+            });
           });
-          if (result.count === 1) {
-            await prisma.orderStatusHistory.create({
-              data: { orderId: order.id, status: target, transitionAt: now }
-            });
-          } else {
-            break;
-          }
+          if (!snapshot) break;
+          published(snapshot);
           status = target;
-          if (target === "DELIVERED") {
-            await prisma.order.updateMany({
-              where: { id: order.id, status: "DELIVERED" },
-              data: { deliveredAt: now, nextTransitionAt: null }
-            });
-            break;
-          }
+          if (target === "DELIVERED") break;
           if (target === "CANCELLED") break;
           nextAt = nextTransitionTime(status, order.placedAt);
-        }
-        if (status !== "DELIVERED" && status !== "CANCELLED") {
-          await prisma.order.updateMany({
-            where: { id: order.id, status },
-            data: { nextTransitionAt: nextTransitionTime(status, order.placedAt) }
-          });
         }
       }
       await this.scheduleNext();
@@ -186,7 +198,7 @@ export class OrderSimulator {
     }
     const delay = Math.max(25, first.getTime() - this.nowProvider().getTime());
     this.timer = setTimeout(() => {
-      void this.tick();
+      void this.recoverWithBoundedRetry();
     }, delay);
   }
 }

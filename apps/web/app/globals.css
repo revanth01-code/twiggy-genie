@@ -1196,3 +1196,50 @@ input[type="checkbox"] {
     scroll-behavior: auto !important;
   }
 }
+
+.voice,
+.shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #61574f;
+  margin: 0.35rem 0;
+}
+.shortcuts {
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+.voice button,
+.minor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: #923512;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.45rem 0.4rem;
+  border-radius: 0.65rem;
+}
+.voice button:hover,
+.minor:hover,
+.voice [aria-pressed="true"],
+.shortcuts button {
+  background: #fff0e7;
+}
+.voice select {
+  font-size: 0.8rem;
+  width: auto;
+  padding: 0.3rem;
+  border-radius: 0.5rem;
+}
+.voice span {
+  flex: 1;
+  min-width: 110px;
+  font-size: 0.74rem;
+}
+.message p {
+  white-space: pre-line;
+}

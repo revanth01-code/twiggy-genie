@@ -61,3 +61,9 @@ A concurrent turn can return a CONCURRENT_TURN event. Check the SSE error event 
 The browser sends the public previewVersion UUID as an optional extra field on chat approval turns. A button first calls /api/genie/confirm and then submits its yes message with the same clientMessageId and previewVersion. After claiming the turn, Genie rejects a version mismatch with PREVIEW_STALE. Typed chat clients can also supply the version. Legacy clients may omit it.
 
 Conversation responses expose pendingCartVersion, pendingProfileVersion and turnInProgress. A null revision or a mismatch requires a fresh preview in the browser. These revisions have no authorization power. The external MCP contract is unchanged.
+
+## Order events and additive Genie metadata
+
+GET /api/orders/{orderId}/events requires the same bearer authentication as order detail. The UUID and ownership are checked before streaming. Missing authentication returns 401 and foreign orders return 404. Each order_status event has a history-length ID and data containing id, status, totalPaise, estimatedEtaMinutes and statusHistory entries with status and transitionAt. The initial snapshot can already be terminal. Reconnect by issuing another authenticated GET. DELIVERED and CANCELLED close the stream.
+
+The chat stream can include order_tracked with a minimal order, alongside the existing order_placed. Search tool_call data may include normalized arguments. Tool results can include elapsedMs, total and resultIds. Errors can include providerStatus, quota and retryableRead. A pre-stream HTTP 429 reports local concurrency. A streamed GENIE_RATE_LIMITED with providerStatus 429 reports the provider response. No mutation should be replayed automatically. Assumptions appear in assistant text while the original input remains in the user message.

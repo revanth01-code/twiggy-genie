@@ -46,7 +46,7 @@ The central client in apps/web/app/api.ts reads NEXT_PUBLIC_API_URL at build tim
 
 Only the bearer token is stored in sessionStorage. This keeps it out of URLs and persistent localStorage. Scripts running on the same origin could still read it. Use HTTPS and a trusted static origin. A same-origin tab opened with an opener may inherit an initial copy of the session. Closing a tab normally ends its session. Logout clears that tab’s storage and unmounts user data. A 401 also returns to login. Restoring a session requires GET /api/auth/me.
 
-The chat uses POST /api/genie/chat with authenticated fetch. The SSE parser handles split UTF-8 characters, CRLF, LF, multiline data and several frames in a single read. It validates events with the shared schema. Tool results match tool calls by ID. The usage event gives total turn time and token counts. No per-tool timings are inferred. Plain text is rendered through React. The activity trace omits raw tool arguments and private confirmation values.
+The chat uses POST /api/genie/chat with authenticated fetch. The SSE parser handles split UTF-8 characters, CRLF, LF, multiline data and several frames in a single read. It validates events with the shared schema. Tool results match tool calls by ID. The usage event gives total turn time and token counts. Individual tool times come from server events. Plain text is rendered through React. The activity trace omits raw tool arguments and private confirmation values.
 
 The search tool stream has no structured dish payload. Explore dishes uses GET /api/dishes with pagination, query and per-dish budget filters. Cards show the catalogue’s structured prices, rating, diet, Jain flag, listed allergens, spice and ETA. Restaurant text never controls actions. An empty allergen list is not a guarantee about cross-contact.
 
@@ -56,7 +56,7 @@ The search tool stream has no structured dish payload. Explore dishes uses GET /
 - A preview request is a Genie chat turn. The client matches the saved preview version, cart and profile revisions, items, quantities and prices. The server checks expiry, ownership and the underlying commerce snapshot. An old conversation without revision metadata needs a new preview.
 - A button click preflights POST /api/genie/confirm. On success one chat approval follows with the same clientMessageId and previewVersion. Typed approvals also carry the displayed version. A second high-value preview requires a new action. React does not call orders/place.
 - A failed stream, SSE error or stop action triggers a state read. Mutations stay disabled until reconciliation succeeds and the conversation is idle. Refresh reads state. It never places an order. Review Orders after an uncertain result.
-- GET /api/orders and GET /api/orders/{id} return snapshots and status history. Visible active orders refresh every five seconds for up to 14 reads. Terminal states stop polling. A manual refresh starts another check. Only PLACED, ACCEPTED and PREPARING offer cancellation via POST /api/orders/{id}/cancel.
+- GET /api/orders and GET /api/orders/{id} return snapshots and status history. The tracking screen subscribes to authenticated order events. The list follows up to three active orders at once. Chat follows recent receipts. Each stream retries after one, two and four seconds before showing manual refresh. Terminal states end the stream. Only PLACED, ACCEPTED and PREPARING offer cancellation via POST /api/orders/{id}/cancel.
 
 ## Testing
 
@@ -74,4 +74,10 @@ The browser suite creates fresh test accounts with randomized credentials and pe
 
 ## Hosting and limitations
 
-Use the Cloudflare Pages settings in [DEPLOYMENT.md](./DEPLOYMENT.md). The public Render service lacks the latest Genie changes. The local tests establish no public deployment result. Orders are simulated. The current order service may return an estimated city-centre address even when the profile stores a street address. The client shows the server's exact preview. Broader language handling, conversational cancellation and tracking, and the intermittent evaluation-token HTTP 500 remain follow-ups. The Phase 6.1 spice gap is fixed in the shared cart service.
+Use the Cloudflare Pages settings in [DEPLOYMENT.md](./DEPLOYMENT.md). The public Render service lacks the latest Genie changes. The local tests establish no public deployment result. Orders are simulated. Preview and history use the saved street address. ETA can still be approximate. The earlier isolated evaluation-token 500 remains unattributed.
+
+## Chat controls
+
+My usual and an Asia/Kolkata meal shortcut fill the draft. The server checks the selected food on submission. Correct my search restores the original query. Retry search is available for eligible read failures.
+
+Dictate uses SpeechRecognition or webkitSpeechRecognition on user activation with en-IN or hi-IN. Browser vendors may process audio. Transcript text is editable and needs explicit submission. Denied permission and unsupported browsers retain typing. The app saves no recordings. Read aloud uses speechSynthesis when available. Playwright uses a controlled recognition implementation to exercise denial and editing. It cannot establish microphone, vendor or language accuracy. Set SHOTS_DIR to an alternate directory to preserve previous screenshots.

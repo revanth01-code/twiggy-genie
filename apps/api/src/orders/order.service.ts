@@ -1,3 +1,4 @@
+import { published } from "./order-events.js";
 import { z } from "zod";
 import { CITY_FALLBACK_COORDINATES } from "@twiggy/shared";
 import { prisma } from "../config/prisma.js";
@@ -37,12 +38,12 @@ function constraintsFromCart(cart: {
 
 function deliveryLocation(user: SafetyUser) {
   if (user.latitude !== null && user.longitude !== null) {
-    return { latitude: user.latitude, longitude: user.longitude, address: null, estimated: false };
+    return { latitude: user.latitude, longitude: user.longitude, address: user.address ?? null, estimated: false };
   }
   const fallback = CITY_FALLBACK_COORDINATES[user.city as keyof typeof CITY_FALLBACK_COORDINATES];
   return fallback
-    ? { ...fallback, address: null, estimated: true }
-    : { latitude: 0, longitude: 0, address: null, estimated: true };
+    ? { ...fallback, address: user.address ?? null, estimated: true }
+    : { latitude: 0, longitude: 0, address: user.address ?? null, estimated: true };
 }
 
 async function serialize<T>(operation: () => Promise<T>): Promise<T> {
@@ -330,6 +331,7 @@ export async function placeOrder(user: SafetyUser, body: unknown) {
     const effectiveUser: SafetyUser = {
       id: dbUser.id,
       city: dbUser.city,
+      address: dbUser.address,
       latitude: dbUser.latitude,
       longitude: dbUser.longitude,
       diet: dbUser.diet,
@@ -439,7 +441,7 @@ export async function placeOrder(user: SafetyUser, body: unknown) {
     });
     return { order, replayed: false };
   }, { isolationLevel: "Serializable", timeout: 10000 }));
-  if ("order" in result && !result.replayed) await notifyOrderSimulator();
+  if (result.order && !result.replayed) { published(result.order); await notifyOrderSimulator(); }
   return result;
 }
 
@@ -478,10 +480,10 @@ export async function cancelOrder(user: SafetyUser, orderId: string, body: unkno
   if (!parsed.success) {
     throw new CommerceError("VALIDATION_ERROR", "Invalid cancellation input", 400, { issues: parsed.error.issues });
   }
-  return serialize(() => prisma.$transaction(async (tx) => {
+  const result = await serialize(() => prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({ where: { id: orderId, userId: user.id } });
     if (!order) throw new CommerceError("ORDER_NOT_FOUND", "Order not found", 404);
-    if (order.status === "CANCELLED") return order;
+    if (order.status === "CANCELLED") return { order, changed:false as const };
     if (order.status === "DELIVERED" || order.status === "OUT_FOR_DELIVERY") {
       throw new CommerceError("ORDER_NOT_CANCELLABLE", "Order cannot be cancelled in this state", 409);
     }
@@ -489,7 +491,7 @@ export async function cancelOrder(user: SafetyUser, orderId: string, body: unkno
       throw new CommerceError("INVALID_ORDER_TRANSITION", "Order cannot be cancelled", 409);
     }
     const now = new Date();
-    return tx.order.update({
+    const updated=await tx.order.update({
       where: { id: order.id },
       data: {
         status: "CANCELLED",
@@ -500,5 +502,8 @@ export async function cancelOrder(user: SafetyUser, orderId: string, body: unkno
       },
       include: { items: true, statusHistory: { orderBy: [{ transitionAt: "asc" }] } }
     });
+    return { order:updated, changed:true as const };
   }, { isolationLevel: "Serializable", timeout: 10000 }));
+  if(result.changed)published(result.order);
+  return result.order;
 }
