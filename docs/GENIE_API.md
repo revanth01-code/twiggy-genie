@@ -55,3 +55,9 @@ This endpoint validates the exact pending preview. The subsequent chat message m
 Reuse the original clientMessageId when retrying a disconnected request. A completed duplicate replays assistant text without executing tools again. For full state, retrieve the conversation and inspect the assistant message's structuredEvents. Pending stage and expiry are public. Confirmation IDs, challenge IDs, private snapshots and hashes are excluded.
 
 A concurrent turn can return a CONCURRENT_TURN event. Check the SSE error event even on HTTP 200. Only order_placed is authoritative for a successful checkout. Each new approval, including a second high-value approval, needs a distinct clientMessageId. A non-approval message retires any pending preview.
+
+## Browser approval binding
+
+The browser sends the public previewVersion UUID as an optional extra field on chat approval turns. A button first calls /api/genie/confirm and then submits its yes message with the same clientMessageId and previewVersion. After claiming the turn, Genie rejects a version mismatch with PREVIEW_STALE. Typed chat clients can also supply the version. Legacy clients may omit it.
+
+Conversation responses expose pendingCartVersion, pendingProfileVersion and turnInProgress. A null revision or a mismatch requires a fresh preview in the browser. These revisions have no authorization power. The external MCP contract is unchanged.

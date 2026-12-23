@@ -75,3 +75,12 @@ Cloudflare Pages serves static frontend assets. Render hosts one Fastify instanc
 - A separate Linux x86_64 workspace passed frozen-lockfile installation, approved package build scripts, Prisma generation, production build and unit tests without copying environment files or Windows dependencies.
 - API unit tests exclude generated `dist` output so test counts remain stable after a build.
 - **Decision:** Local evidence supports proceeding with the first Render deployment once dashboard secrets and the existing migration state are confirmed. No deployment was performed. Public MCP smoke verification remains a post-deployment acceptance gate, and the original MCP timeout cause remains unknown.
+
+## Phase 7 decisions
+
+- A single static export and URL fragments support direct conversation and tracking links. The frontend requires no server runtime or hosting rewrite.
+- Session-scoped bearer storage fits the existing authentication contract. Clear user-specific state on expiry and logout. The trade-offs are documented in FRONTEND.md.
+- Native fetch streams use the existing shared Zod event schema. Render only actual events, plain text and structured catalogue fields.
+- Confirmation preflight and execution carry the same public version and message ID. The server rechecks the version after claiming the chat turn. A high-value challenge cannot approve itself.
+- Store the commerce-issued cart and profile revisions in the existing pending fields. This avoids relying on an earlier view_cart event for standalone previews.
+- Shared cart logic applies identical minimum and maximum spice checks on additions and replacements. No MCP schema or migration changed.

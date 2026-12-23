@@ -2,6 +2,17 @@
 
 ## Status
 
+### Phase 7 local frontend acceptance on 23 December 2026
+
+The static frontend is integrated with the latest local backend. See the [frontend guide](./FRONTEND.md), [desktop landing page](./screenshots/landing-1440.png), [chat preview](./screenshots/preview.png), [mobile cart](./screenshots/cart-mobile.png) and [tracking](./screenshots/tracking.png).
+
+- Implemented authentication, profile setup and editing, conversation history, streaming chat and tool activity, catalogue cards, cart editing, version-bound approval, order status and cancellation.
+- Node 24.24.0 and pnpm 10.30.0. Frozen installation, Prisma generation, typecheck, lint, 38 source tests (4 shared, 28 API, 6 web), MCP, Genie, concurrency, API production build and static export passed.
+- Five Chrome workflows passed across two Playwright runs. A fresh browser user placed a live Groq-assisted simulated order through authenticated Genie and MCP. One D2114 at ₹272 became two at ₹544. A double click sent one preflight, one order appeared, and the timeline reached ACCEPTED.
+- The deterministic browser runs covered a ₹2,744 cart with separate approvals, stale-tab rejection, manual edits, authenticated session restoration, logout, cross-user cleanup, cancellation, deletion, mobile navigation, injected provider errors and recovery after a truncated placement response. The session-expiry test used a controlled 401.
+- The static export was served on localhost. The browser checked landing and active chat widths of 375, 768, 1024 and 1440 pixels. No frontend or API deployment, payment, migration or dataset reset occurred.
+- Direct swap spice limits now run in the shared cart service. The Phase 6.1 record below remains historical. Broad language testing, the earlier intermittent evaluation-token HTTP 500, conversational tracking and cancellation, and public deployment remain follow-ups.
+
 ### Phase 6.1 acceptance on 23 December 2026
 
 Phase 7 frontend work can begin against the tested local API. See [coverage, transcript, safety cases and token measurements](./PHASE_6_1.md). Earlier entries below are historical.

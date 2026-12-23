@@ -4,16 +4,24 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "test": "vitest run tests/stream.test.ts",
+    "test:browser": "playwright test",
     "build": "next build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint app --max-warnings=0"
+    "lint": "eslint app tests --max-warnings=0"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@twiggy/shared": "workspace:*",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "3.25.76"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.14",

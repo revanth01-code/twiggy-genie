@@ -212,3 +212,17 @@ One expanded integration rerun returned HTTP 500 at /api/eval/token. A subsequen
 ### Empty DELETE request in the verification client
 
 The new ownership probe sent a JSON content type with an empty DELETE body. The fixture now sends a JSON content type only with a body. It expects a foreign delete to return 404 and an owner delete to remove only the new empty test conversation.
+
+## Phase 7 resolutions
+
+### Shared swap spice enforcement
+
+Phase 6.1 identified that the direct swap service omitted minimum and maximum spice checks. Both add and swap now call the same validator before mutation. The Genie-specific menu lookup workaround was removed. The direct MCP suite rejects D2114 → D2101 with minimum spice 3, while the Genie suite also accepts an eligible replacement. Both suites passed.
+
+### Browser checkout version race and standalone previews
+
+The confirm endpoint and the follow-up approval are separate requests. A concurrent edit could replace the preview between them. Chat now accepts the displayed public version, compares it after turn acquisition and refuses a stale approval. A regression in test-genie.ts covers a preflight followed by a replacement preview. The browser also exposed that a standalone preview has no preceding view_cart event. Genie now populates its existing version fields from the authoritative confirmation record. The UI compares those revisions even after reload. No private confirmation is sent to the frontend.
+
+### Static layout and stream recovery
+
+An initial 768px check found that decorative rotation widened the page. Adjusted the hero geometry and centered the mobile action. Playwright checks 375, 768, 1024 and 1440px. A truncated placement response now triggers reads of the cart, conversation and recent order before further actions. The browser regression test verifies one placement request and persisted recovery. The earlier evaluation-token HTTP 500 remains unattributed.

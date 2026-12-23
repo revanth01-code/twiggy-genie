@@ -4,6 +4,7 @@ import { CommerceError } from "../common/errors.js";
 
 export const chatInputSchema = z.object({
   conversationId: z.string().uuid(),
+  previewVersion: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(4000),
   clientMessageId: z.string().trim().min(1).max(128)
 }).strict();
@@ -97,7 +98,9 @@ export async function beginTurn(
 
 export function publicConversation(row: Awaited<ReturnType<typeof getConversation>>) {
   const { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt } = row;
-  return { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt };
+  return { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt,
+    pendingCartVersion: row.pendingCartVersion, pendingProfileVersion: row.pendingProfileVersion,
+    turnInProgress: Boolean(row.activeTurnId && row.turnStartedAt && Date.now() - row.turnStartedAt.getTime() < 120_000) };
 }
 
 export async function persistAssistantMessage(

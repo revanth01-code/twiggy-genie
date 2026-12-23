@@ -93,6 +93,8 @@ async function safety() {
     check((await f.request("genie/confirm", confirm)).ok, "current preview");
     const edited = await propose("Yes, but make it two", "update_cart", edit(2));
     check((await f.request("genie/confirm", confirm)).status === 409, "old version rejected");
+    const staleResponse = await f.request("genie/chat", { ...confirm, message: "yes" });
+    check((await staleResponse.text()).includes("PREVIEW_STALE") && await f.orders() === 0, "stale preflight race");
     check(edited.data("confirmation_required") && (await f.state()).pendingConfirmationId !== prior.pendingConfirmationId &&
       (await f.cart()).totalPaise === 54400 && await f.orders() === 0, "edit invalidation");
     check((await propose("Make it three", "update_cart", edit(3))).error === "BUDGET_EXCEEDED", "budget");

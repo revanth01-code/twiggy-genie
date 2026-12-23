@@ -1,0 +1,293 @@
+import { z } from "zod";
+import {
+  ALLOWED_DIETS,
+  SUPPORTED_CITIES,
+  CANONICAL_ALLERGENS,
+  genieEventSchema,
+} from "@twiggy/shared";
+
+const url =
+  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(
+    /\/$/,
+    "",
+  ) + "/api/";
+const str = z.string(),
+  num = z.number(),
+  id = str.uuid();
+export const profile = z.object({
+  id,
+  name: str.nullable(),
+  email: str.nullable(),
+  address: str.nullable(),
+  city: z.enum(SUPPORTED_CITIES),
+  diet: z.enum(ALLOWED_DIETS),
+  allergens: z.array(z.enum(CANONICAL_ALLERGENS)),
+  budget: num,
+  profileVersion: num,
+});
+export type User = z.infer<typeof profile>;
+export const auth = z.object({ token: str.min(1), user: profile });
+export const me = auth.pick({ user: true });
+const item = z.object({
+  dishId: str.regex(/^D\d{4}$/),
+  name: str,
+  quantity: num,
+  unitPricePaise: num,
+  subtotalPaise: num,
+});
+export const cartSchema = z.object({
+  version: num,
+  restaurant: z.object({ id: str, name: str }).nullable(),
+  items: z.array(item),
+  totalPaise: num,
+  estimatedEtaMinutes: num.nullable(),
+  effectiveBudgetPaise: num,
+  eligibilityIssues: z.array(str),
+  constraints: z.object({
+    excludedAllergens: z.array(str).optional(),
+    requestedDiet: str.nullish(),
+    maxEtaMinutes: num.nullish(),
+    minSpiceLevel: num.nullish(),
+    maxSpiceLevel: num.nullish(),
+  }),
+});
+export type Cart = z.infer<typeof cartSchema>;
+export const previewSchema = z.object({
+  previewVersion: id,
+  restaurant: z.object({ id: str, name: str }),
+  items: z.array(item).min(1),
+  totalPaise: num,
+  estimatedEtaMinutes: num,
+  deliveryAddress: str,
+  expires_at: str.datetime(),
+  requires_additional_confirmation: z.boolean(),
+});
+export type Preview = z.infer<typeof previewSchema>;
+export const approval = z.object({
+  success: z.literal(true),
+  message: z.literal("yes"),
+  clientMessageId: str,
+});
+export const dish = z.object({
+  id: str.regex(/^D\d{4}$/),
+  restaurantId: str,
+  restaurantName: str,
+  name: str,
+  pricePaise: num,
+  allergens: z.array(str),
+  spiceLevel: num,
+  rating: num,
+  vegType: str,
+  jainFriendly: z.boolean(),
+  estimatedEtaMinutes: num,
+  eligibility: z.literal("eligible"),
+});
+export const order = z.object({
+  id,
+  status: z.enum([
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CANCELLED",
+  ]),
+  placedAt: str,
+  totalPaise: num,
+  restaurantNameSnapshot: str,
+  estimatedEtaMinutes: num,
+  deliveryAddressSnapshot: str,
+  items: z.array(
+    z.object({ dishNameSnapshot: str, quantity: num, subtotalPaise: num }),
+  ),
+  statusHistory: z.array(z.object({ status: str, transitionAt: str })),
+});
+export type Order = z.infer<typeof order>;
+export type Event = z.infer<typeof genieEventSchema>;
+const message = z.object({
+  id,
+  content: str,
+  role: z.enum(["USER", "ASSISTANT", "TOOL"]),
+  createdAt: str,
+  clientMessageId: str.nullish(),
+  structuredEvents: z
+    .array(z.object({ event: str, data: z.unknown() }))
+    .nullish(),
+});
+export const thread = z.object({
+  id,
+  updatedAt: str,
+  messages: z.array(message),
+  pendingApprovalStage: z.enum(["NORMAL", "NONE", "HIGH_VALUE_FINAL"]),
+  pendingCartVersion: num.nullable(),
+  pendingProfileVersion: num.nullable(),
+  turnInProgress: z.boolean(),
+});
+export type Thread = z.infer<typeof thread>;
+export const page = <T extends z.ZodTypeAny>(schema: T) =>
+  z.object({ items: z.array(schema), total: num });
+export const removed = z.object({ success: z.literal(true) });
+export const money = (paise: number) =>
+  "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+export const friendly: Record<string, string> = {
+  GENIE_DISABLED:
+    "Genie is switched off. You can still browse dishes and check orders.",
+  GENIE_NOT_CONFIGURED: "Genie is unavailable. Browse the menu or try later.",
+  GENIE_PROVIDER_ERROR:
+    "Genie couldn’t respond. Your cart and orders are still available.",
+  GENIE_RATE_LIMITED: "Genie is busy. Wait a minute before trying again.",
+  GENIE_TIMEOUT: "Genie timed out. Check the latest cart before continuing.",
+  BUDGET_EXCEEDED: "This would exceed your budget. Try a smaller quantity.",
+  ALLERGEN_VIOLATION:
+    "This dish lists an allergen you exclude. Choose another dish.",
+  DIET_VIOLATION: "This dish doesn’t match your diet.",
+  RESTAURANT_CLOSED: "This restaurant is closed. Try another one.",
+  CART_RESTAURANT_MISMATCH:
+    "Your cart has items from another restaurant. Keep them or clear your cart before adding this dish.",
+  CART_CONSTRAINT_CONFLICT: "This item conflicts with your cart preferences.",
+  CART_PROFILE_CHANGED:
+    "Your preferences changed. Clear the cart to start again with these preferences.",
+  CONCURRENT_TURN:
+    "A message is already being processed. Refresh to check progress.",
+  EMAIL_EXISTS: "An account already uses that email. Try logging in.",
+  CONFIRMATION_EXPIRED: "Your preview expired. Request a fresh preview.",
+  CONFIRMATION_REQUIRED: "Request an order preview before confirming.",
+  ORDER_NOT_CANCELLABLE: "It’s too late to cancel this order.",
+};
+export function explain(code: string, fallback: string) {
+  return (
+    friendly[code] ??
+    (/CONFIRMATION|STALE|CART_CHANGED|PROFILE_CHANGED/.test(code)
+      ? "This preview is no longer current. Request a fresh preview."
+      : fallback)
+  );
+}
+export const failure = (e: unknown) =>
+  e instanceof Error && !(e instanceof z.ZodError) && e.name === "Error"
+    ? e.message
+    : "Couldn’t reach Twiggy. The service may be starting up. Check your connection and refresh.";
+export function client(token = "", expire = () => {}) {
+  async function request(
+    path: string,
+    method: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ) {
+    const response = await fetch(url + path, {
+      method,
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: signal ?? AbortSignal.timeout(60000),
+      cache: "no-store",
+    });
+    if (response.ok) return response;
+    if (response.status === 401 && token) {
+      expire();
+      throw new Error("Session expired. Please log in again.");
+    }
+    const detail = z
+      .object({ error: z.object({ code: str, message: str }) })
+      .safeParse(await response.json().catch(() => null));
+    if (response.status >= 500)
+      throw new Error(
+        "The service isn’t ready yet. Wait a moment and refresh.",
+      );
+    if (response.status === 401)
+      throw new Error("Check your email and password.");
+    throw new Error(
+      detail.success
+        ? explain(detail.data.error.code, detail.data.error.message)
+        : "Request failed. Please refresh.",
+    );
+  }
+  return {
+    async get<T extends z.ZodTypeAny>(
+      path: string,
+      schema: T,
+      method = "GET",
+      body?: unknown,
+    ): Promise<z.output<T>> {
+      const result = schema.safeParse(
+        await (await request(path, method, body)).json(),
+      );
+      if (!result.success)
+        throw new Error(
+          "Unexpected server response. Refresh to check the latest state.",
+        );
+      return result.data;
+    },
+    async chat(
+      body: unknown,
+      signal: AbortSignal,
+      append: (event: Event) => void,
+    ) {
+      const response = await request(
+        "genie/chat",
+        "POST",
+        body,
+        AbortSignal.any([signal, AbortSignal.timeout(120000)]),
+      );
+      if (
+        !response.body ||
+        !response.headers.get("content-type")?.startsWith("text/event-stream")
+      )
+        throw new Error("Missing chat stream.");
+      await readStream(response.body, append);
+    },
+  };
+}
+export type Api = ReturnType<typeof client>;
+
+export async function readStream(
+  stream: ReadableStream<Uint8Array>,
+  append: (event: Event) => void,
+) {
+  const reader = stream.getReader(),
+    decoder = new TextDecoder("utf-8", { fatal: true });
+  let buffer = "",
+    end = false,
+    issue = "";
+  function consume(block: string) {
+    let event = "",
+      id = "";
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("id:")) id = line.slice(3).trim();
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (!data.length) return;
+    const parsed = genieEventSchema.parse({
+      id,
+      event,
+      data: JSON.parse(data.join("\n")),
+    });
+    append(parsed);
+    if (parsed.event === "error")
+      issue = explain(parsed.data.code, parsed.data.message);
+    if (parsed.event === "message_end") end = true;
+  }
+  try {
+    while (!end) {
+      const chunk = await reader.read();
+      buffer += decoder.decode(chunk.value, { stream: !chunk.done });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) consume(block);
+      if (chunk.done) {
+        if (buffer.trim()) consume(buffer);
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (issue) throw new Error(issue);
+  if (!end)
+    throw new Error(
+      "Connection interrupted. Check your cart and orders before continuing.",
+    );
+}

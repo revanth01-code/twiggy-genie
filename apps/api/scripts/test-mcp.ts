@@ -313,6 +313,7 @@ async function main(): Promise<void> {
             diet: "veg",
             excluded_allergens: ["peanut"],
             max_total: 300,
+            min_spice_level: 3,
             max_eta: 30
           }, "Cart mutation");
           if (constraints.isError) throw new Error("MCP set_order_constraints failed");
@@ -320,6 +321,11 @@ async function main(): Promise<void> {
           const add = await callTool(client, "add_to_cart", { dish_id: "D2114", quantity: 1 }, "Cart mutation");
           if (add.isError) throw new Error("MCP add_to_cart failed");
 
+          const mild = await callTool(client, "update_cart", {
+            operation: "swap", old_dish_id: "D2114", new_dish_id: "D2101"
+          }, "Cart guardrail");
+          if (!mild.isError || !JSON.stringify(mild.structuredContent).includes("CART_CONSTRAINT_CONFLICT"))
+            throw new Error("MCP swap must enforce the minimum spice level");
           const unsafe = await callTool(client, "add_to_cart", { dish_id: "D0002", quantity: 1 }, "Cart guardrail");
           if (!unsafe.isError) throw new Error("MCP allowed a vegetarian user's nonveg dish");
 

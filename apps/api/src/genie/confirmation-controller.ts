@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { randomUUID } from "node:crypto";
+import { hashToken } from "../confirmations/confirmation.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
@@ -92,7 +93,11 @@ export const previewSchema = z.object({
 
 export async function registerPreview(conversationId: string, raw: unknown, challenge: string | null = null) {
   const parsed = previewSchema.parse(raw);
-  const previewVersion = await setPendingPreview(conversationId, parsed,
+  const versions = await prisma.orderConfirmation.findUniqueOrThrow({
+    where: { tokenHash: hashToken(parsed.confirmation_id) },
+    select: { cartVersion: true, profileVersion: true }
+  });
+  const previewVersion = await setPendingPreview(conversationId, { ...parsed, ...versions },
     challenge ? "HIGH_VALUE_FINAL" : "NORMAL", challenge);
   return { ...previewSchema.omit({ confirmation_id: true }).parse(parsed), previewVersion };
 }

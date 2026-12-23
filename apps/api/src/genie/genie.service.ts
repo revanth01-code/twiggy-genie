@@ -19,6 +19,7 @@ export interface GenieTurnInput {
   conversationId: string;
   clientMessageId: string;
   message: string;
+  previewVersion?: string;
   bearerToken: string;
   response: ServerResponse;
   abortSignal: AbortSignal;
@@ -99,6 +100,12 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       include: { messages: { orderBy: { createdAt: "desc" }, take: 20 } }
     });
     const approval = isPureApproval(message);
+    // Recheck after claiming this turn. The /confirm preflight alone cannot lock a preview.
+    if (input.previewVersion) {
+      const snapshot = z.object({ previewVersion: z.string().uuid() }).safeParse(conversation.pendingOrderSnapshot);
+      if (!approval || !snapshot.success || input.previewVersion !== snapshot.data.previewVersion)
+        throw new TurnError("PREVIEW_STALE");
+    }
     if (!approval && conversation.pendingApprovalStage !== "NONE") await invalidatePendingPreview(conversationId);
     const intent = turnIntent(message);
     if (!approval && intent === "clarify") return say("Which dish would you like me to add or change?");
@@ -164,18 +171,6 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
             (intent === "set_quantity" && args.dish_id !== cart?.items[0]?.dishId))
           throw new TurnError("INVALID_TOOL_ARGUMENTS");
         mutated = true;
-        if (intent === "swap" && cart?.restaurant) {
-          const min = cart.constraints.minSpiceLevel;
-          const max = cart.constraints.maxSpiceLevel;
-          if (typeof min === "number" || typeof max === "number") {
-            const menu = await call("get_menu", { restaurant_id: cart.restaurant.id });
-            const items = z.array(z.object({ id: z.string(), spiceLevel: z.number() })).parse(menu.items);
-            const replacement = items.find(item => item.id === args.new_dish_id);
-            if (!replacement || (typeof min === "number" && replacement.spiceLevel < min) ||
-                (typeof max === "number" && replacement.spiceLevel > max))
-              throw new TurnError("CART_CONSTRAINT_CONFLICT");
-          }
-        }
       }
       return call(name, name === "search_restaurants" ? { limit: 3, ...args } : args);
     });
@@ -218,7 +213,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     await execute();
   } catch (error) {
     const mapped = safeError(error);
-    if (isPureApproval(message) && mapped.code !== "GENIE_PROVIDER_ERROR")
+    if (isPureApproval(message) && mapped.code !== "GENIE_PROVIDER_ERROR" && mapped.code !== "PREVIEW_STALE")
       await invalidatePendingPreview(conversationId);
     emit("error", { code: mapped.code, message: mapped.message });
     text += mapped.message;

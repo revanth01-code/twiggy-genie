@@ -1,0 +1,281 @@
+import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+const shot = async (p: Page, name: string) => {
+  await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({
+    path: "../../docs/screenshots/" + name + ".png",
+    fullPage: true,
+    animations: "disabled",
+  });
+};
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+const fits = async (p: Page) =>
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+
+test("public responsive layout and authentication handoff", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  for (const width of [375, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: width === 375 ? 812 : 960 });
+    await shot(p, "landing-" + width);
+    await fits(p);
+  }
+  await button(p, "How it works").first().click();
+  await button(p, "Close").click();
+  await p.getByText("Something Jain-friendly for dinner").click();
+  await expect(p.getByLabel("Email")).toBeVisible();
+});
+
+async function account(p: Page, budget = 600) {
+  const email = randomUUID() + "@example.invalid",
+    password = randomUUID();
+  await p.goto("/");
+  await p.getByText("Spicy vegetarian food under ₹300").click();
+  await p.getByLabel("Email").fill(email);
+  await p.getByLabel("Password").fill(password);
+  await button(p, "Continue").click();
+  await p.getByLabel("Your name").fill("Asha");
+  await p.getByLabel("Budget").fill(String(budget));
+  await p.getByLabel("Delivery address").fill("Test Kitchen, Bengaluru");
+  await p.getByLabel("peanut").check();
+  await button(p, "Create account").click();
+  await expect(p.getByLabel("Message Genie")).toHaveValue(
+    "Spicy vegetarian food under ₹300",
+  );
+  await expect(p.getByText("Your cart is empty")).toBeVisible();
+  return { email, password };
+}
+async function send(p: Page, msg: string) {
+  await p.getByLabel("Message Genie").fill(msg);
+  await button(p, "Send message").click();
+}
+test("profile, login, catalogue, cart editing, approval and history", async ({
+  page: p,
+}) => {
+  const credentials = await account(p, 3000);
+  await p.getByRole("link", { name: "Asha" }).click();
+  await p.getByLabel("Your name").fill("Asha Rao");
+  await button(p, "Save changes").click();
+  await expect(p.getByRole("link", { name: "Asha Rao" })).toBeVisible();
+  await button(p, "Log out").click();
+  await p.getByLabel("Email").fill(credentials.email);
+  await p.getByLabel("Password").fill(credentials.password);
+  await button(p, "Log in").click();
+  await p.getByRole("link", { name: "Explore dishes", exact: true }).click();
+  await p.getByLabel("Find a dish").fill("Mysore Masala Dosa");
+  await button(p, "Search").click();
+  await p
+    .locator(".menuitems article")
+    .filter({ hasText: "Mysore Masala Dosa" })
+    .first()
+    .getByRole("button")
+    .click();
+  const more = p.getByRole("button", { name: /^Increase/ });
+  await more.click();
+  await expect(p.locator(".stepper")).toHaveText("2");
+  await button(p, "Preview order").click();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  await more.click();
+  await expect(button(p, "Confirm order")).toHaveCount(0);
+  await expect(p.locator(".stepper")).toHaveText("3");
+  await button(p, "Preview order").click();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  for (let i = 4; i <= 8; i++) await more.click();
+  await button(p, "Preview order").click();
+  await button(p, "Approve first step").click();
+  await expect(button(p, "Confirm again & place order")).toBeEnabled();
+  await expect(
+    p.getByRole("log").getByText("Your order was placed successfully."),
+  ).toHaveCount(0);
+  await button(p, "Confirm again & place order").click();
+  await expect(
+    p.getByRole("log").getByText("Your order was placed successfully."),
+  ).toBeVisible();
+  await button(p, "New chat").click();
+  await expect(p.locator(".welcome")).toBeVisible();
+  await p.locator(".history button").first().click();
+  await expect(
+    p.getByRole("log").getByText("Your order was placed successfully."),
+  ).toBeVisible();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await button(p, "Open cart").click();
+  await expect(p.getByRole("dialog")).toContainText("Your cart is empty");
+  await button(p, "Close drawer").click();
+  await button(p, "Open navigation").click();
+  await p.getByRole("dialog").getByRole("link", { name: "Orders" }).click();
+  await expect(p.getByText("View order")).toBeVisible();
+  await fits(p);
+  await button(p, "Open navigation").click();
+  await button(p, "Log out").click();
+  await expect(p.getByLabel("Email")).toBeVisible();
+  await expect(p.locator(".history")).toHaveCount(0);
+  await expect(p.getByText("Asha Rao")).toHaveCount(0);
+});
+
+test("real Groq browser order", async ({ page: p }) => {
+  test.skip(process.env.LIVE_GROQ !== "true", "Opt-in live inference only");
+  await account(p);
+  await p.getByLabel("Message Genie").fill("");
+  await shot(p, "chat");
+  const calls: string[] = [];
+  p.on("request", (r) => {
+    if (r.url().endsWith("/genie/confirm")) calls.push("preflight");
+  });
+  await send(
+    p,
+    "Order one spicy vegetarian Mysore Masala Dosa from R085, no peanuts, under Rs 600, within 30 minutes. Pick the cheapest eligible one.",
+  );
+  await expect(button(p, "Confirm order")).toBeEnabled({ timeout: 110000 });
+  await expect(p.locator(".total")).toContainText("₹272");
+  await p.locator(".activity summary").first().click();
+  await expect(p.locator(".activity")).toContainText("Preparing your preview");
+  await send(p, "Make it two.");
+  await expect(p.locator(".total")).toContainText("₹544", { timeout: 110000 });
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  await p.locator(".activity summary").last().click();
+  await p.locator(".messages .summary").last().scrollIntoViewIfNeeded();
+  await shot(p, "preview");
+  await p.locator(".activity summary").last().click();
+  for (const width of [375, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: width === 375 ? 812 : 960 });
+    await fits(p);
+    if (width === 375) {
+      await p.locator(".log").evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await shot(p, "chat-mobile");
+      await button(p, "Open cart").click();
+      await shot(p, "cart-mobile");
+      await button(p, "Close drawer").click();
+    }
+  }
+  await button(p, "Confirm order").evaluate((b) => {
+    if (b instanceof HTMLButtonElement) {
+      b.click();
+      b.click();
+    }
+  });
+  await expect(
+    p.getByRole("log").getByText("Your order was placed successfully."),
+  ).toBeVisible();
+  expect(calls).toHaveLength(1);
+  await p.getByText("Track order · ₹544").click();
+  await expect(p.locator(".timeline .done").nth(1)).toBeVisible();
+  await shot(p, "tracking");
+  await p.getByText("All orders").click();
+  await expect(p.locator(".order")).toHaveCount(1);
+});
+
+test("stream error, typed approval, interrupted placement and isolated account", async ({
+  page: p,
+}) => {
+  await account(p);
+  await p.route(
+    "**/api/genie/chat",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        headers: { "access-control-allow-origin": "http://localhost:3000" },
+        body: 'id: a\nevent: error\ndata: {"code":"GENIE_RATE_LIMITED","message":"quota"}\n\nid: b\nevent: message_end\ndata: {"messageId":"b"}\n\n',
+      }),
+    { times: 1 },
+  );
+  await send(p, "Show vegetarian dishes");
+  await expect(p.locator(".notice")).toContainText("busy");
+  await p.getByRole("link", { name: "Explore dishes", exact: true }).click();
+  await p.locator(".menuitems article").first().getByRole("button").click();
+  await button(p, "Preview order").click();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  await p.reload();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  let placements = 0;
+  await p.route("**/api/genie/chat", async (route) => {
+    placements++;
+    const server = await route.fetch();
+    const body = await server.text();
+    if (!body.includes("event: order_placed"))
+      throw new Error("Expected a real placement before disconnect");
+    await route.fulfill({
+      response: server,
+      body: body
+        .slice(0, body.indexOf("event: order_placed"))
+        .split("id: ")
+        .slice(0, -1)
+        .join("id: "),
+    });
+  });
+  await send(p, "Yes, place the order.");
+  await expect(p.locator(".notice")).toContainText("interrupted");
+  await expect(
+    p.getByRole("log").getByText("Your order was placed successfully."),
+  ).toBeVisible();
+  expect(placements).toBe(1);
+  await expect(p.getByText("Your cart is empty")).toBeVisible();
+  await p.unroute("**/api/genie/chat");
+  await button(p, "Log out").click();
+  await expect(p.getByLabel("Email")).toBeVisible();
+  await account(p);
+  await expect(p.locator(".history")).toContainText(
+    "Your chats will appear here.",
+  );
+  await p.getByRole("link", { name: "Orders", exact: true }).click();
+  await expect(p.getByText(/No orders yet/)).toBeVisible();
+});
+
+test("stale tab, cancellation, conversation deletion and expired session", async ({
+  page: p,
+}) => {
+  await account(p, 3000);
+  await p.getByRole("link", { name: "Explore dishes", exact: true }).click();
+  await p.locator(".menuitems article").first().getByRole("button").click();
+  await button(p, "Preview order").click();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+
+  const popup = p.waitForEvent("popup");
+  await p.evaluate(() => {
+    window.open(location.href, "_blank");
+  });
+  const second = await popup;
+  await second.getByRole("button", { name: /^Increase/ }).click();
+  await button(second, "Preview order").click();
+  await expect(button(second, "Confirm order")).toBeEnabled();
+  await second.close();
+
+  let chats = 0;
+  p.on("request", (r) => {
+    if (r.url().endsWith("/genie/chat")) chats++;
+  });
+  await button(p, "Confirm order").click();
+  await expect(p.locator(".notice")).toContainText("no longer current");
+  expect(chats).toBe(0);
+  await expect(p.locator(".stepper")).toHaveText("2");
+  await button(p, "Confirm order").click();
+  await p.getByRole("link", { name: /^Track order/ }).click();
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Cancel order").click();
+  await expect(p.locator(".status")).toHaveText("cancelled");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Delete chat").click();
+  await expect(p.locator(".history")).toContainText(
+    "Your chats will appear here.",
+  );
+  await p.route("**/api/auth/me", (r) =>
+    r.fulfill({
+      status: 401,
+      headers: { "access-control-allow-origin": "http://localhost:3000" },
+      json: { error: { code: "UNAUTHORIZED", message: "Expired" } },
+    }),
+  );
+  await p.reload();
+  await expect(p.getByLabel("Email")).toBeVisible();
+  await expect(p.locator(".notice")).toContainText("expired");
+  expect(
+    await p.evaluate(() => sessionStorage.getItem("twiggy.session") === null),
+  ).toBe(true);
+});

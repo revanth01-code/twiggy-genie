@@ -118,3 +118,14 @@ Render Free and Neon scale-to-zero may introduce startup latency. The API starts
 The simulator recovers unfinished orders after startup. It schedules persisted `nextTransitionAt` timestamps and does not continuously poll when idle. Database operations use a bounded pool and one process-local simulator instance.
 
 Set `MCP_DIAGNOSTICS=true` temporarily when diagnosing MCP or simulator latency. It emits correlated request IDs, operation names, safe error types and elapsed times without recording request bodies, tokens or user identifiers.
+
+## Cloudflare Pages configuration for Phase 7
+
+No deployment was performed. The existing public Render API does not yet include the local Genie revisions. Update and verify the API separately before a future Pages release.
+
+- Repository root as working directory, Node 24.24.0 and pnpm 10.30.0.
+- Build with `pnpm install --frozen-lockfile && pnpm --filter @twiggy/shared build && pnpm build:web`.
+- Publish `apps/web/out`. No server functions, dynamic redirects or Next.js runtime are needed.
+- Set `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-snaw.onrender.com` in the Pages build environment. Rebuild after changing it. Do not place server credentials on Pages.
+- Configure the API FRONTEND_URL with the exact deployed HTTPS origin, without a path or trailing slash. Enable Genie and its existing provider configuration only on the backend.
+- Verify health, readiness, authenticated chat, CORS, history and checkout on the deployed pair before release. See [frontend guide](./FRONTEND.md) for local checks.

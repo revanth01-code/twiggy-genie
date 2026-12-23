@@ -58,6 +58,9 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
       throw new CommerceError("GENIE_RATE_LIMITED", "Too many concurrent Genie turns", 429);
     }
     inFlightByUser.set(user.id, activeCount + 1);
+    // A hijacked SSE response bypasses Fastify’s normal header flush.
+    const origin = reply.getHeader("access-control-allow-origin");
+    if (typeof origin === "string") reply.raw.setHeader("access-control-allow-origin", origin);
     reply.hijack();
     startSse(reply.raw);
     const abortController = new AbortController();
@@ -90,6 +93,7 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
         conversationId: parsed.data.conversationId,
         clientMessageId: parsed.data.clientMessageId,
         message: parsed.data.message,
+        previewVersion: parsed.data.previewVersion,
         bearerToken,
         response: reply.raw,
         abortSignal: abortController.signal,

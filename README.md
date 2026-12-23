@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Twiggy Genie is an AI-powered food delivery prototype for six Indian cities. Phase 1 provides the monorepo foundation, a minimal Fastify API, a static Next.js landing page, shared Zod schemas, a dataset audit and an authenticated MCP Streamable HTTP transport spike.
+Twiggy Genie is an AI-powered food delivery prototype for six Indian cities. The static Next.js frontend integrates authenticated Genie chat, the dish catalogue, live cart and simulated order tracking. [Frontend guide](./docs/FRONTEND.md) · [Desktop preview](./docs/screenshots/landing-1440.png) · [Mobile preview](./docs/screenshots/chat-mobile.png)
 
 ## Technology stack
 
@@ -23,8 +23,8 @@ Twiggy Genie is an AI-powered food delivery prototype for six Indian cities. Pha
 ## Installation
 
 ```powershell
-pnpm install
-Copy-Item .env.example .env
+pnpm install --frozen-lockfile
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Set `JWT_SECRET` in `.env` to a long random local value. The `.env` file is ignored.
@@ -62,7 +62,7 @@ Backend: `http://localhost:4000`
 
 Frontend: `http://localhost:3000`
 
-The frontend calls `NEXT_PUBLIC_API_URL/api/health` and displays loading, connected or unavailable states.
+Set `NEXT_PUBLIC_API_URL=http://localhost:4000` for the web build and `FRONTEND_URL=http://localhost:3000` for the API. Enable Genie on the local API only. See [startup and verification](./docs/FRONTEND.md).
 
 ## MCP testing
 
@@ -86,7 +86,7 @@ The canonical dataset is in `dataset/`. Run `pnpm dataset:audit`. The catalogue 
 
 ## Phase status
 
-Phase 6 Genie backend orchestration is implemented: persistent conversations, deterministic confirmation, loopback MCP tool execution, SSE streaming and optional direct Groq inference. The complete visual frontend remains Phase 7 work.
+Phase 6 Genie backend orchestration is implemented: persistent conversations, deterministic confirmation, loopback MCP tool execution, SSE streaming and optional direct Groq inference. Phase 7 adds the responsive static application and browser acceptance suite.
 
 ## Phase 3 REST endpoints
 
@@ -121,6 +121,6 @@ Preview tokens are cryptographically random, stored as SHA-256 hashes and expire
 
 ## Known limitations
 
-- MCP commerce tools beyond `ping_twiggy` remain later-phase work.
+- The public Render backend needs the latest Genie changes before using it with this frontend.
 - The simulator assumes one backend process and does not implement distributed scheduling.
 - Render, Neon, Groq and Cloudflare resources are not configured automatically.

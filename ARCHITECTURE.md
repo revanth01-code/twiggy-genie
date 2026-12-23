@@ -43,3 +43,7 @@ JSON catalogue fields are data. Restaurant descriptions may contain prompt-injec
 ## Deployment topology
 
 Cloudflare Pages will serve the static frontend. Render will host one Fastify service, MCP endpoint and future Genie agent/worker. Neon will host PostgreSQL in later phases. No Redis or distributed queue is used.
+
+## Phase 7 browser application
+
+The current static client in apps/web supersedes the early landing page. Next.js exports the root route. Hash navigation handles authenticated workspace state and runtime IDs. The browser uses a typed HTTP client and shared SSE schema. It never connects to MCP or Groq directly. Conversation reads expose only public preview revisions and turn activity alongside saved messages. The server compares the browser's preview version after claiming the turn. Commerce still owns availability, constraints, totals, snapshot checks and placement. See [frontend architecture](./docs/FRONTEND.md).

@@ -193,6 +193,15 @@ function cartResponse(
   };
 }
 
+function validateSpice(level: number, constraints: CartConstraints) {
+  if (constraints.minSpiceLevel !== undefined && level < constraints.minSpiceLevel) {
+    throw new CommerceError("CART_CONSTRAINT_CONFLICT", "Dish is below the minimum spice constraint", 409);
+  }
+  if (constraints.maxSpiceLevel !== undefined && level > constraints.maxSpiceLevel) {
+    throw new CommerceError("CART_CONSTRAINT_CONFLICT", "Dish exceeds the maximum spice constraint", 409);
+  }
+}
+
 export async function addCartItem(user: SafetyUser, dishId: string, quantity: number) {
   validateQuantity(quantity);
   return serialize(() => prisma.$transaction(async (tx) => {
@@ -221,12 +230,7 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
     if (cart?.profileVersion !== undefined && cart.profileVersion !== user.profileVersion) {
       throw new CommerceError("CART_PROFILE_CHANGED", "Profile changed after cart creation", 409);
     }
-    if (constraints.minSpiceLevel !== undefined && dish.spiceLevel < constraints.minSpiceLevel) {
-      throw new CommerceError("CART_CONSTRAINT_CONFLICT", "Dish is below the minimum spice constraint", 409);
-    }
-    if (constraints.maxSpiceLevel !== undefined && dish.spiceLevel > constraints.maxSpiceLevel) {
-      throw new CommerceError("CART_CONSTRAINT_CONFLICT", "Dish exceeds the maximum spice constraint", 409);
-    }
+    validateSpice(dish.spiceLevel, constraints);
 
     cart ??= await tx.cart.create({
       data: {
@@ -411,6 +415,7 @@ export async function swapCartItem(
     const constraints = constraintsFromCart(cart);
     validateDiet(user, replacement, constraints);
     validateAllergens(user, replacement, constraints);
+    validateSpice(replacement.spiceLevel, constraints);
 
     await tx.cartItem.delete({
       where: { cartId_dishId: { cartId: cart.id, dishId: oldDishId } }
