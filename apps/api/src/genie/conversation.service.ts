@@ -1,9 +1,11 @@
+import {selectionSchema} from "@twiggy/shared";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { CommerceError } from "../common/errors.js";
 
 export const chatInputSchema = z.object({
   conversationId: z.string().uuid(),
+  selection:selectionSchema.optional(),
   previewVersion: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(4000),
   clientMessageId: z.string().trim().min(1).max(128)

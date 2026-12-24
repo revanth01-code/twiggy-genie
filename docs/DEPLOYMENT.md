@@ -133,3 +133,7 @@ No deployment was performed. The existing public Render API does not yet include
 ## Phase 8 streaming requirements
 
 Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. No new secrets, services or paid upgrades are required.
+
+## Phase 9 catalogue packaging
+
+Keep dataset/dishes.json and dataset/restaurants.json at the repository root when starting the API from source or apps/api/dist. The immutable catalogue index loads on process startup and must match the seeded catalogue. A deployment that copies dist alone will lack these files. The existing root-based build and start commands need no new environment settings.

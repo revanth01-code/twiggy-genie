@@ -7,7 +7,7 @@ The Genie turn flow is:
 1. Authenticate the user.
 2. Persist and serialize the conversation turn.
 3. Optionally run deterministic approval handling.
-4. Start a direct Groq model call with the official AI SDK.
+4. Interpret the request with the latest owned structured candidates. Use direct execution for linked requests or the existing Groq SDK and strict tool schemas for complex language.
 5. Select tools by intent and call only allowlisted MCP operations.
 6. Stream safe text, tool and state events.
 7. Persist assistant text and usage metadata.
@@ -45,9 +45,9 @@ Genie bounds steps, tool calls, output tokens and turn duration. It tracks real 
 
 ## Phase 6.1 boundaries
 
-- Read turns can search, inspect menus and carts, and track orders. A model cannot authorize a new class of operation. Only explicit supported English commands open mutation tools. The controller limits a cart edit to one mutation per turn.
+- Read turns can search, inspect menus and carts, and track orders. A model cannot authorize a new class of operation. Explicit supported ordering and editing actions, including Hinglish, govern mutation permissions. The controller limits a cart edit to one mutation per turn.
 - For a named restaurant ID the server fetches an eligible menu and restricts additions to returned IDs. Quantity edits with multiple items ask for clarification. The server reads the cart and previews after a successful nonempty edit.
-- Explicit order restrictions currently recognize vegetarian or Jain diet, no peanuts, rupee ceilings, minute limits and spicy (minimum level 3). Saved restrictions remain authoritative. Free-form restriction interpretation is incomplete. Existing cart restrictions are preserved when a new constrained addition would overwrite them.
+- Recognized filters include diet, named allergen exclusions, rupee ceilings, delivery minutes and both spice bounds. Saved restrictions remain authoritative. Free-form restriction interpretation is incomplete. Existing cart restrictions are preserved when a new constrained addition would overwrite them.
 - Only explicit approval invokes placement. A model response or catalogue string is never accepted as a user approval. Commerce enforces the final snapshot and single-use confirmation checks.
 - Usage sums provider finish-step counts. Server-only approvals consume zero model tokens. Tool counts include server-controlled MCP operations. Latency runs from service entry through MCP close and excludes authentication, turn acquisition and final persistence.
 - The per-user concurrency cap is four in this process. A provider 429 produces a safe event without SDK retries.
@@ -57,3 +57,7 @@ Genie bounds steps, tool calls, output tokens and turn duration. It tracks real 
 See [Phase 8 acceptance](PHASE_8.md). The interpreter recognizes catalogue phrases, conservative spelling variants and selected Hindi expressions. Explicit exclusions, budget, diet, ETA and spice filters are intersected with saved and active limits before search. Unclear restrictions request clarification. A small exact approval list includes Order confirm kar do and ऑर्डर कन्फर्म कर दो. Mixed approval and edit instructions cannot place an order.
 
 The server aggregates delivered history, checks the current restaurant and uses get_menu for a candidate. An explicit usual order adds one and requests review. Track my order and Cancel my order require a unique active order or an explicit owned ID. Cancellation eligibility stays in the shared order service. The model receives up to eight conversation messages and compact restaurant summaries. It receives no preference database access.
+
+## Phase 9 query processing
+
+See [the audit and measured regression results](PHASE_9.md). query.ts owns interpretation. intent.ts handles action classification and tool permissions, search.ts enforces filter intersections and turn-local read reuse, and recommendations.ts validates and projects option rows. preferences.ts receives a typed memory action. A provider call counter measures actual outgoing inference attempts independently of completed-step token totals. A successful search followed by a provider failure can still supply structured choices.

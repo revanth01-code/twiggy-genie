@@ -176,3 +176,7 @@ The Linux build-then-test sequence exposed generated `dist/tests` being included
 ## Phase 8 · local acceptance
 
 Implemented delivered-history preferences, authenticated pushed order updates, Hinglish ordering, optional speech controls, local meal suggestions, preserved delivery addresses, catalogue spelling interpretation and turn-local search reuse. The original typo now returns three eligible options from one search and zero inference tokens. The [acceptance report](PHASE_8.md) contains measured timings, sandbox isolation checks and the real Groq results. Existing evaluation-token infrastructure is unchanged. No deployment or full evaluation was performed. Final local verification passed 60 source tests, 6 Chrome workflows, the focused integration runs, database checks, typecheck, lint, concurrency, MCP, Genie and both production builds.
+
+## Phase 9 · local acceptance
+
+Consolidated interpretation, linked live recommendations to the source conversation, added authenticated selection and safe formatting, and verified the reported failures. See the [investigation and measurements](PHASE_9.md) for the audit, sanitized provider evidence, replay coverage and limitations. All 90 source tests and seven browser workflows passed. The targeted replay passed 35 affected rows of the unchanged 40-row dataset with zero checked violations. No full official score was produced. Local changes remain uncommitted and undeployed.

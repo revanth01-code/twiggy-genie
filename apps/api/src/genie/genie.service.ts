@@ -1,8 +1,18 @@
-import { interpret, translate } from "./query.js";
+import { selectionSchema, type Recommendations } from "@twiggy/shared";
+import {
+  recent,
+  candidates,
+  description,
+  recommendation,
+  applyLimits,
+  emptyMessage
+} from "./recommendations.js";
+import { byDish, presentIn } from "./vocabulary.js";
+import { interpret, type Frame } from "./query.js";
 import { recall } from "./preferences.js";
-import { searchPolicy, turnReads, suggestions, compact } from "./search.js";
+import { searchPolicy, turnReads, compact } from "./search.js";
 import { generateId, streamText, stepCountIs } from "ai";
-import { groq } from "@ai-sdk/groq";
+import { createGroq } from "@ai-sdk/groq";
 import { z } from "zod";
 import type { ServerResponse } from "node:http";
 import type { SafetyUser } from "../safety/safety.service.js";
@@ -20,13 +30,14 @@ import {
 } from "./confirmation-controller.js";
 import { persistAssistantMessage } from "./conversation.service.js";
 import { writeSse } from "./event-stream.js";
-import { restrictions, selectTools, turnIntent } from "./intent.js";
+import { selectTools } from "./intent.js";
 
 export interface GenieTurnInput {
   conversationId: string;
   clientMessageId: string;
   message: string;
   previewVersion?: string;
+  selection?: z.infer<typeof selectionSchema>;
   bearerToken: string;
   response: ServerResponse;
   abortSignal: AbortSignal;
@@ -86,6 +97,9 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   let connected = false;
   const signal = AbortSignal.any([input.abortSignal, AbortSignal.timeout(env.genieRequestTimeoutMs)]);
   let policy: Awaited<ReturnType<typeof searchPolicy>> | undefined;
+  let plan: Frame | undefined;
+  let resultSet: Recommendations | undefined;
+  let inferenceRequests = 0;
   let partial = "",
     readOnly = false;
   const invoke: ToolCall = turnReads(async (name, args) => {
@@ -133,7 +147,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         const parsed = z.object({ code: z.string().regex(/^[A-Z_]+$/) }).safeParse(result.error);
         throw new TurnError(parsed.success ? parsed.data.code : "TOOL_REJECTED");
       }
-      if (result.cart && ["view_cart", "add_to_cart", "update_cart", "set_order_constraints"].includes(name))
+      if (result.cart && ["add_to_cart", "update_cart", "set_order_constraints"].includes(name))
         emit("cart_updated", { cart: result.cart });
       if (result.order && ["place_order", "track_order", "cancel_order"].includes(name))
         return { success, order: orderSchema.parse(result.order) };
@@ -158,8 +172,15 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   });
   const call: ToolCall = async (name, args) => {
     const search = name === "search_restaurants" || name === "get_menu";
-    const result = await invoke(name, search && policy ? policy.filters(name, args) : args);
-    if (readOnly && name === "search_restaurants" && !partial) partial = suggestions(result.items);
+    const effective = search && policy ? policy.filters(name, args) : args;
+    const result = await invoke(name, effective);
+    if (readOnly && search && plan && plan.route === "model") {
+      const rows = candidates(result);
+      if (rows.length) {
+        resultSet = recommendation(input.clientMessageId, rows, effective, plan.constraints);
+        partial = description(rows);
+      }
+    }
     return result;
   };
 
@@ -186,16 +207,13 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     }
     if (!approval && conversation.pendingApprovalStage !== "NONE")
       await invalidatePendingPreview(conversationId);
-    const normalized = translate(message);
-    const intent = turnIntent(normalized);
-    const parsed = interpret(normalized);
-    if (!approval && intent !== "read" && intent !== "add" && Object.keys(restrictions(normalized)).length)
-      return say("Should I apply these restrictions before changing the cart?");
+    if (input.selection && approval) throw new TurnError("INVALID_TOOL_ARGUMENTS");
+    const previous = recent(conversation.messages);
+    const parsed = interpret(message, previous, input.selection);
+    plan = parsed;
+    const { intent, normalized, chooseOne, constraints } = parsed;
     if (!approval && parsed.question) return say(parsed.question);
     readOnly = !approval && intent === "read";
-    if (!approval && /^(?:order|add|buy) my usual/.test(normalized) && normalized !== "order my usual")
-      return say("Which dish and restrictions should I use for this order?");
-    if (!approval && intent === "clarify") return say("Which dish would you like me to add or change?");
     try {
       await client.connect();
     } catch {
@@ -231,15 +249,10 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
           " minutes. Confirm this order?"
       );
     }
-    if (intent === "preview") return preview();
+    if (parsed.route === "preview") return preview();
 
-    if (intent === "cancel" || /^(?:track (?:my |the )?order|where is my order)/.test(normalized)) {
-      const match = normalized.match(
-        /^(?:cancel|track|where is) (?:my |the )?order(?: ([0-9a-f-]{36}))?\??$/
-      );
-      if (!match) return say("Which order ID should I use?");
-      const id = match[1];
-      if (id && !z.string().uuid().safeParse(id).success) return say("Which order ID should I use?");
+    if (parsed.route === "order") {
+      const id = parsed.orderId;
       const orders = await prisma.order.findMany({
         where: { userId: user.id, ...(id ? { id } : { status: { notIn: ["CANCELLED", "DELIVERED"] } }) },
         select: { id: true },
@@ -253,21 +266,50 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       if (intent !== "cancel") emit("order_tracked", { order });
       return say("Your order is " + order.status.toLowerCase().replaceAll("_", " ") + ".");
     }
-    policy = await searchPolicy(user, normalized);
-    if (
-      /^(?:order my usual|my usual|suggest something i normally eat|what did i order last time\??|something like my previous dinner)$/.test(
-        normalized
-      )
-    ) {
-      const reply = await recall(user.id, user.city, normalized, call, policy);
+    policy = await searchPolicy(user, constraints);
+    if (parsed.memory) {
+      const reply = await recall(user.id, user.city, parsed.memory, call, policy);
       if (reply !== null) return say(reply);
       say("Based on your repeated deliveries, I added one. ");
       return preview();
     }
-    if (readOnly && parsed.search) {
-      if (parsed.assumption) say("Assuming you meant " + parsed.assumption + ".\n");
-      const response = await call("search_restaurants", parsed.search);
-      return say(suggestions(response.items) || "No eligible matches. Which other dish should I try?");
+    if (parsed.route === "search" || parsed.route === "select") {
+      const dish = parsed.dishId ? byDish.get(parsed.dishId) : undefined;
+      const filters = dish ? { restaurant_id: dish.restaurant_id, query: dish.name } : (parsed.search ?? {});
+      // Explicit ID adds without extra restrictions are revalidated inside the cart transaction.
+      if (readOnly || parsed.reference || Object.keys(constraints).length) {
+        if (parsed.assumption) say("Assuming you meant " + parsed.assumption + ".\n");
+        const args: Record<string, unknown> = { ...filters };
+        if (parsed.quantity && parsed.quantity > 1 && readOnly)
+          args.max_price = Math.floor(
+            Math.min(user.defaultBudgetPaise / 100, constraints.max_total ?? Infinity) / parsed.quantity
+          );
+        const menu = await call(filters.restaurant_id ? "get_menu" : "search_restaurants", args);
+        const rows = candidates(menu, parsed.dishId);
+        if (readOnly) {
+          resultSet = recommendation(input.clientMessageId, rows, filters, constraints);
+          return say(
+            rows.length ? description(rows) : emptyMessage(user.city, parsed, presentIn(user.city, filters))
+          );
+        }
+        const row = rows[0];
+        if (
+          !row ||
+          row.pricePaise * (parsed.quantity ?? 1) >
+            Math.min(policy.remaining, (constraints.max_total ?? Infinity) * 100) ||
+          (policy.restaurant && policy.restaurant !== row.restaurantId)
+        )
+          return say(
+            "That choice no longer fits your cart or current restrictions. Which other option would you like?"
+          );
+        if (Object.keys(constraints).length) {
+          const before = cartShape.parse((await call("view_cart", {})).cart);
+          await applyLimits(call, before.constraints, constraints);
+        }
+      }
+      if (!dish) throw new TurnError("INVALID_TOOL_ARGUMENTS");
+      await call("add_to_cart", { dish_id: dish.id, quantity: parsed.quantity ?? 1 });
+      return preview();
     }
     const profile = {
       city: user.city,
@@ -277,30 +319,25 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     };
     const context: Record<string, unknown> = { profile };
     let selected: Set<string> | undefined;
-    // The customer delegated dish selection, but only for a constrained single serving.
-    const chooseOne =
-      /^order (?:under [1-9]\d* )?something (?:spicy |less spicy )?(?:veg|vegetarian|jain)(?: under [1-9]\d*)?$/.test(
-        normalized
-      );
     let cart: z.infer<typeof cartShape> | undefined;
     if (intent !== "read") {
       cart = cartShape.parse((await call("view_cart", {})).cart);
       context.cart = cart;
-      if (normalized === "make it 2" && cart.items.length === 1) {
-        await call("update_cart", { operation: "set_quantity", dish_id: cart.items[0]!.dishId, quantity: 2 });
+      if (parsed.route === "edit" && cart.items.length === 1) {
+        await call("update_cart", {
+          operation: "set_quantity",
+          dish_id: cart.items[0]!.dishId,
+          quantity: parsed.quantity
+        });
         return preview();
       }
       if (intent === "set_quantity" && cart.items.length !== 1)
         return say("Which dish should I change the quantity of?");
     }
     if (intent === "add" && cart) {
-      const constraints = restrictions(normalized);
-      if (Object.keys(constraints).length) {
-        if (Object.values(cart.constraints).some((v) => (Array.isArray(v) ? v.length : v != null)))
-          return say("Your cart already has restrictions. Should I keep the current restrictions?");
-        context.cart = cartShape.parse((await call("set_order_constraints", constraints)).cart);
-      }
-      const restaurant = message.match(/\bR\d{3}\b/i)?.[0]?.toUpperCase();
+      const updated = await applyLimits(call, cart.constraints, constraints);
+      if (updated) context.cart = cartShape.parse(updated);
+      const restaurant = parsed.search?.restaurant_id;
       if (chooseOne) {
         const search = await call("search_restaurants", { limit: 3 });
         const options = z
@@ -321,7 +358,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         if (!options.length)
           return say("No eligible dishes match those limits. Which other dish would you like?");
         selected = new Set(options.map((d) => d.id));
-        context.menu = {eligibleDishes:options,filters:constraints};
+        context.menu = { eligibleDishes: options, filters: constraints };
       } else if (restaurant) {
         const { max_total, ...filters } = constraints;
         const menu = await call("get_menu", {
@@ -335,24 +372,27 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         if (!dishes.length) return say("No eligible dishes there. Should I check another restaurant?");
         selected = new Set(dishes.map((d) => d.id));
         // Keep the eligibility evidence, including spice, allergens and ETA, in a selected menu.
-        context.menu = {restaurant:menu.restaurant,items:dishes};
+        context.menu = { restaurant: menu.restaurant, items: dishes };
       }
     }
     let mutated = false;
     const registry = createGenieToolRegistry(async (name, args) => {
-      if (name === "add_to_cart" || name === "update_cart" || name === "cancel_order") {
+      if (name === "add_to_cart" || name === "update_cart") {
         if (
           mutated ||
           (chooseOne && args.quantity !== 1) ||
           (name === "update_cart" && args.operation !== intent) ||
-          (name === "cancel_order" && !message.includes(String(args.order_id))) ||
-          (selected && !selected.has(String(args.dish_id))) ||
-          (intent === "set_quantity" && args.dish_id !== cart?.items[0]?.dishId)
+          (parsed.quantity !== undefined && args.quantity !== parsed.quantity) ||
+          (selected && !selected.has(String(args.dish_id)))
         )
           throw new TurnError("INVALID_TOOL_ARGUMENTS");
         mutated = true;
       }
-      return compact(name, await call(name, args));
+      const bounded =
+        name === "search_restaurants"
+          ? { ...args, limit: Math.min(3, Number(args.limit ?? 3)), ...parsed.search }
+          : args;
+      return compact(name, await call(name, bounded));
     });
     const tools = selectTools(registry, intent, Boolean(selected));
     const history = conversation.messages
@@ -369,6 +409,12 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       }));
     let lastCalls = -1,
       steps = 0;
+    const groq = createGroq({
+      fetch: async (url, options) => {
+        inferenceRequests++;
+        return globalThis.fetch(url, options);
+      }
+    });
     const result = streamText({
       model: groq(env.llmModel),
       instructions:
@@ -445,7 +491,15 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         /^GENIE_(RATE_LIMITED|PROVIDER_ERROR|TIMEOUT|MCP_ERROR|NETWORK_ERROR|DATABASE_ERROR)$/.test(
           mapped.code
         ),
-      ...(provider.success ? { providerStatus: provider.data.statusCode, quota: category } : {})
+      ...(provider.success
+        ? {
+            providerStatus: provider.data.statusCode,
+            quota: category,
+            category: provider.data.responseBody?.match(
+              /"(?:type|code)"\s*:\s*"(invalid_request_error|rate_limit_error|tool_use_failed|server_error|rate_limit_exceeded)"/
+            )?.[1]
+          }
+        : {})
     });
     text += (text ? "\n" : "") + mapped.message;
   } finally {
@@ -458,7 +512,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         totalTokens: inputTokens + outputTokens,
         latencyMs: Date.now() - started
       };
-      emit("usage", { ...usage, toolCalls, model: env.llmModel });
+      if (resultSet) emit("recommendations", resultSet);
+      emit("usage", { ...usage, inferenceRequests, toolCalls, model: env.llmModel });
       await persistAssistantMessage(
         conversationId,
         input.clientMessageId,

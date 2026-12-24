@@ -1,3 +1,4 @@
+import { Answer, Choices } from "./answer";
 import { Voice, Speak } from "./voice";
 import { follow, type Api } from "./api";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -217,6 +218,7 @@ function Message({
   previous,
   edit,
   retry,
+  choose,
   track,
 }: {
   line: Line;
@@ -225,8 +227,16 @@ function Message({
   previous?: Line;
   edit: (s: string) => void;
   retry: (s: string) => void;
+  choose?: (dishId: string, source: string) => void;
   track: boolean;
 }) {
+  const rec = line.events.find((e) => e.event === "recommendations")?.data;
+  const prose = rec?.items.length
+    ? line.text
+        .split("\n")
+        .filter((row) => !rec.items.some((d) => row.endsWith("(" + d.id + ")")))
+        .join("\n")
+    : line.text;
   const error = line.events.find((e) => e.event === "error");
   const placed = line.events.find(
     (e) => e.event === "order_placed" || e.event === "order_tracked",
@@ -251,8 +261,8 @@ function Message({
         <Activity events={line.events} live={live} />
         {error ? (
           <>
-            {line.text.split(error.data.message)[0] && (
-              <p>{line.text.split(error.data.message)[0]}</p>
+            {prose.split(error.data.message)[0] && (
+              <p>{prose.split(error.data.message)[0]}</p>
             )}
             <p role="alert">{explain(error.data.code, error.data.message)}</p>
             {previous?.mine && error.data.retryableRead && !live && (
@@ -261,8 +271,16 @@ function Message({
               </button>
             )}
           </>
+        ) : line.mine ? (
+          <p>{line.text}</p>
         ) : (
-          line.text && <p>{line.text}</p>
+          <Answer text={prose} />
+        )}
+        {!line.mine && !!rec?.items.length && (
+          <Choices
+            data={rec}
+            onSelect={choose ? (id) => choose(id, rec.source) : undefined}
+          />
         )}
         {!line.mine && !live && line.text && !error && (
           <Speak text={line.text} />
@@ -511,7 +529,11 @@ export default function Workspace({
       load(true);
     }
   }
-  function send(value: string, button = false) {
+  function send(
+    value: string,
+    button = false,
+    selection?: { source: string; dishId: string },
+  ) {
     const msg = value.trim();
     if (!msg || blocked) return;
     const approving = button || isPureApproval(msg);
@@ -561,7 +583,7 @@ export default function Workspace({
       write("");
       open("");
       await api.chat(
-        { ...payload, message: msg },
+        { ...payload, message: msg, selection },
         controller.signal,
         (event) => {
           if (
@@ -808,6 +830,27 @@ export default function Workspace({
                         write(q);
                         input.current?.focus();
                       }}
+                      choose={
+                        !blocked &&
+                        !all
+                          .slice(i + 1)
+                          .some((row) =>
+                            row.events.some((e) =>
+                              [
+                                "recommendations",
+                                "cart_updated",
+                                "order_placed",
+                                "order_preview",
+                              ].includes(e.event),
+                            ),
+                          )
+                          ? (dishId, source) =>
+                              send("Select " + dishId, false, {
+                                dishId,
+                                source,
+                              })
+                          : undefined
+                      }
                       retry={(q) => send(q)}
                     />
                   ))}

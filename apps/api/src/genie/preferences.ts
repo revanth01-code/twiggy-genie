@@ -63,13 +63,13 @@ export function available(
 export async function recall(
   userId: string,
   city: string,
-  text: string,
+  memory:"usual"|"last"|"previous"|"reorder",
   call: ToolCall,
   policy: { remaining: number; restaurant?: string | null }
 ) {
   const { last, dishes, frequency30d, typical, cuisines } = await preferences(userId);
   if (!last) return "No delivered orders yet. Which dish do you enjoy?";
-  if (text.includes("last time"))
+  if (memory==="last")
     return (
       "Your last delivery from " +
       last.restaurantNameSnapshot +
@@ -77,7 +77,7 @@ export async function recall(
       last.items.map((i) => i.quantity + " × " + i.dishNameSnapshot).join(", ") +
       "."
     );
-  const previous = text.includes("previous dinner");
+  const previous = memory==="previous";
   const candidate = previous ? last.items[0]?.originalDishId : dishes[0]?.[0];
   if (!candidate || (!previous && dishes[0]![1] < 2))
     return "I haven't seen a repeated dish in your recent deliveries. Which one would you like?";
@@ -104,7 +104,7 @@ export async function recall(
     .parse(menu.items)
     .find((i) => i.id === candidate && i.eligibility === "eligible" && i.pricePaise <= policy.remaining);
   if (!item) return unavailable;
-  if (text === "order my usual") {
+  if (memory === "reorder") {
     await call("add_to_cart", { dish_id: item.id, quantity: 1 });
     return null;
   }

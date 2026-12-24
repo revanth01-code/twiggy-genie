@@ -1243,3 +1243,64 @@ input[type="checkbox"] {
 .message p {
   white-space: pre-line;
 }
+.answer,
+.choices,
+.message > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.answer ul,
+.answer ol {
+  padding-inline-start: 1.4em;
+  margin: 0.5rem 0;
+}
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0.6rem 0;
+}
+.answer table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  text-align: left;
+  min-width: 100%;
+}
+.answer th,
+.answer td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #eaded1;
+  min-width: 6rem;
+}
+.answer th {
+  background: #fff4e8;
+}
+.choices {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.75rem 0;
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background: #fff9f2;
+  border: 1px solid #f0decd;
+  border-radius: 1rem;
+  padding: 0.85rem;
+}
+.choice small,
+.choice span {
+  display: block;
+  margin-top: 0.22rem;
+}
+.choice span {
+  font-size: 0.85rem;
+  color: #794121;
+}
+.choice .btn {
+  font-size: 0.85rem;
+  min-height: 40px;
+}

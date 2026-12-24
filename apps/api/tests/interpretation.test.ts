@@ -1,8 +1,8 @@
 import { available } from "../src/genie/preferences.js";
 import { describe, it, expect } from "vitest";
 import { isPureApproval } from "@twiggy/shared";
-import { translate, interpret } from "../src/genie/query.js";
-import { restrictions, turnIntent } from "../src/genie/intent.js";
+import { translate, interpret, restrictions } from "../src/genie/query.js";
+import { turnIntent } from "../src/genie/intent.js";
 import { turnReads } from "../src/genie/search.js";
 import { readFileSync } from "node:fs";
 import { z } from "zod";

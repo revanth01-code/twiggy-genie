@@ -48,7 +48,7 @@ Only the bearer token is stored in sessionStorage. This keeps it out of URLs and
 
 The chat uses POST /api/genie/chat with authenticated fetch. The SSE parser handles split UTF-8 characters, CRLF, LF, multiline data and several frames in a single read. It validates events with the shared schema. Tool results match tool calls by ID. The usage event gives total turn time and token counts. Individual tool times come from server events. Plain text is rendered through React. The activity trace omits raw tool arguments and private confirmation values.
 
-The search tool stream has no structured dish payload. Explore dishes uses GET /api/dishes with pagination, query and per-dish budget filters. Cards show the catalogue’s structured prices, rating, diet, Jain flag, listed allergens, spice and ETA. Restaurant text never controls actions. An empty allergen list is not a guarantee about cross-contact.
+Chat renders typed recommendation events in server order. The latest options offer Add to cart. An older choice, a live request or an uncertain cart disables new actions. Buttons send the authenticated source and dish ID. Display strings carry no price or checkout authority. Assistant prose supports bold text, lists, line breaks and scrollable tables as React text nodes. Raw HTML is inert and user messages remain literal. Explore dishes uses GET /api/dishes with pagination, query and per-dish budget filters. Cards show the catalogue’s structured prices, rating, diet, Jain flag, listed allergens, spice and ETA. Restaurant text never controls actions. An empty allergen list is not a guarantee about cross-contact.
 
 ## Cart and approval
 
@@ -70,7 +70,7 @@ pnpm --filter @twiggy/web test:browser
 
 The acceptance screenshots show [desktop](./screenshots/landing-1440.png), [1024px](./screenshots/landing-1024.png), [768px](./screenshots/landing-768.png), [mobile](./screenshots/landing-375.png), [new chat](./screenshots/chat.png), [preview](./screenshots/preview.png), [mobile conversation](./screenshots/chat-mobile.png), [cart drawer](./screenshots/cart-mobile.png) and [tracking](./screenshots/tracking.png).
 
-The browser suite creates fresh test accounts with randomized credentials and persists simulated orders on the configured database. It never enables billing. Omit LIVE_GROQ for deterministic checks without the two real inference turns. Controlled browser fixtures cover provider errors and lost response data. Screenshots are written to docs/screenshots. Run Prisma-generating checks sequentially.
+The browser suite creates fresh test accounts with randomized credentials and persists simulated orders on the configured database. It never enables billing. Omit LIVE_GROQ for deterministic checks without live inference. Controlled browser fixtures cover provider errors and lost response data. Screenshots are written to docs/screenshots. Run Prisma-generating checks sequentially.
 
 ## Hosting and limitations
 

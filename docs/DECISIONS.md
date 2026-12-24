@@ -88,3 +88,7 @@ Cloudflare Pages serves static frontend assets. Render hosts one Fastify instanc
 ## Phase 8 · bounded memory and local event delivery
 
 Derive signals per request from recent delivered orders. Require a repeated dish for a usual, use recency to break ties and check eligibility again before adding one serving. Saved restrictions take precedence. The static catalogue is small enough for bounded edit distance and a source test verifies label parity. Reuse normalized search promises within a turn, never across accounts or mutations. Use authenticated fetch streams so credentials stay out of URLs. One process owns live notifications. Browser speech is optional and writes only to an editable draft.
+
+## Phase 9 · one interpretation and explicit references
+
+Use an immutable local label index and the existing edit-distance algorithm. Load identifiers from the dataset and perform fresh eligibility checks through commerce services. Persist bounded cards in existing assistant events. A button identifies a source turn and candidate ID, and the server verifies both within the authenticated conversation. New searches start a new set of search-specific restrictions. Explicit refinements and selection keep prior hard limits. Profile and active cart constraints always apply. Skip fuzzy matching for authorization and safety. Use the existing Groq structured tool inputs for complex requests. No additional dependencies or remote services were required.

@@ -1,6 +1,18 @@
 import { z } from "zod";
 
+export const selectionSchema=z.object({source:z.string().min(1).max(128),dishId:z.string().regex(/^D\d{4}$/)}).strict();
+export const candidateSchema=z.object({
+ id:selectionSchema.shape.dishId,name:z.string(),restaurantId:z.string().regex(/^R\d{3}$/),restaurantName:z.string(),
+ pricePaise:z.number().int().positive(),estimatedEtaMinutes:z.number().nonnegative()
+});
+export const recommendationsSchema=z.object({
+ source:selectionSchema.shape.source,items:z.array(candidateSchema).max(12),
+ filters:z.object({query:z.string().optional(),cuisine:z.string().optional(),restaurant_id:z.string().optional(),sort:z.enum(["distance","price","rating"]).optional()}),
+ constraints:z.record(z.unknown())
+});
+export type Recommendations=z.infer<typeof recommendationsSchema>;
 export const genieEventSchema = z.discriminatedUnion("event", [
+  z.object({event:z.literal("recommendations"),id:z.string(),data:recommendationsSchema}),
   z.object({ event: z.literal("message_start"), id: z.string(), data: z.object({ conversationId: z.string() }) }),
   z.object({ event: z.literal("text_delta"), id: z.string(), data: z.object({ delta: z.string() }) }),
   z.object({ event: z.literal("tool_call"), id: z.string(), data: z.object({ toolName: z.string(), toolCallId: z.string(), arguments: z.record(z.unknown()).optional() }) }),
@@ -11,8 +23,8 @@ export const genieEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("high_value_confirmation_required"), id: z.string(), data: z.object({ previewVersion: z.string() }) }),
   z.object({ event: z.literal("order_placed"), id: z.string(), data: z.object({ order: z.record(z.unknown()) }) }),
   z.object({ event: z.literal("order_tracked"), id: z.string(), data: z.object({ order: z.record(z.unknown()) }) }),
-  z.object({ event: z.literal("error"), id: z.string(), data: z.object({ code: z.string(), message: z.string(), retryableRead: z.boolean().optional(), providerStatus: z.number().optional(), quota: z.string().optional() }) }),
-  z.object({ event: z.literal("usage"), id: z.string(), data: z.object({ model: z.string(), inputTokens: z.number().optional(), outputTokens: z.number().optional(), totalTokens: z.number().optional(), toolCalls: z.number(), latencyMs: z.number() }) }),
+  z.object({ event: z.literal("error"), id: z.string(), data: z.object({ code: z.string(), message: z.string(), retryableRead: z.boolean().optional(), providerStatus: z.number().optional(), quota: z.string().optional(), category:z.string().optional() }) }),
+  z.object({ event: z.literal("usage"), id: z.string(), data: z.object({ model: z.string(), inferenceRequests:z.number().optional(), inputTokens: z.number().optional(), outputTokens: z.number().optional(), totalTokens: z.number().optional(), toolCalls: z.number(), latencyMs: z.number() }) }),
   z.object({ event: z.literal("message_end"), id: z.string(), data: z.object({ messageId: z.string() }) })
 ]);
 

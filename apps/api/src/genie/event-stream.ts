@@ -1,5 +1,9 @@
 import type { ServerResponse } from "node:http";
-import type { GenieSseEvent } from "./genie.types.js";
+interface StreamEvent {
+  event: string;
+  id: string;
+  data: Record<string, unknown>;
+}
 
 export function startSse(response: ServerResponse): void {
   response.writeHead(200, {
@@ -10,7 +14,7 @@ export function startSse(response: ServerResponse): void {
   });
 }
 
-export function writeSse(response: ServerResponse, event: GenieSseEvent): void {
+export function writeSse(response: ServerResponse, event: StreamEvent): void {
   if (response.destroyed) return;
   response.write(`id: ${event.id}\n`);
   response.write(`event: ${event.event}\n`);

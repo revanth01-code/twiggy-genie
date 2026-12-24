@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -5,7 +6,10 @@ import { randomUUID } from "node:crypto";
 const shot = async (p: Page, name: string) => {
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({
-    path: join(process.env.SHOTS_DIR ?? "../../docs/screenshots",name + ".png"),
+    path: join(
+      process.env.SHOTS_DIR ?? "../../docs/screenshots",
+      name + ".png",
+    ),
     fullPage: true,
     animations: "disabled",
   });
@@ -166,11 +170,9 @@ test("real Groq browser order", async ({ page: p }) => {
   ).toBeVisible();
   expect(calls).toHaveLength(1);
   await expect(
-    p
-      .getByRole("status")
-      .filter({
-        hasText: /Delivery · (accepted|preparing|out for delivery|delivered)/,
-      }),
+    p.getByRole("status").filter({
+      hasText: /Delivery · (accepted|preparing|out for delivery|delivered)/,
+    }),
   ).toBeVisible();
   await p.getByText("Track order · ₹544").click();
   await expect(p.locator(".order")).toContainText("Test Kitchen, Bengaluru");
@@ -327,5 +329,48 @@ test("voice controls handle permission denial and editable transcripts, then cor
   await expect(p.getByText(/Assuming you meant North Indian/)).toBeVisible();
   await button(p, "Correct my search").click();
   await expect(box).toHaveValue("noeth indian");
+  await fits(p);
+});
+
+test("mobile recommendations, safe formatting and selection without consent", async ({
+  page: p,
+}) => {
+  await account(p);
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.route("**/api/genie/conversations/*", async (route) => {
+    const response = await route.fetch();
+    const body = z
+      .object({
+        messages: z.array(
+          z.object({ role: z.string(), content: z.string() }).passthrough(),
+        ),
+      })
+      .passthrough()
+      .parse(await response.json());
+    const assistant = body.messages?.find(
+      (m: { role: string }) => m.role === "ASSISTANT",
+    );
+    if (assistant)
+      assistant.content =
+        "**Here are your choices**<br>\\n- One\\n- Two\\n| Dish | Cost |\\n|---|---|\\n| Dosa | ₹272 |\\n<img src=x onerror=alert(1)>";
+    await route.fulfill({ response, json: body });
+  });
+  await send(p, "noeth indian under 300");
+  await expect(p.locator(".answer strong")).toHaveText("Here are your choices");
+  await expect(p.locator(".answer li")).toHaveCount(2);
+  await expect(p.locator(".answer td").last()).toHaveText("₹272");
+  await expect(p.locator(".answer img")).toHaveCount(0);
+  await fits(p);
+  const card = p.locator(".choice").first();
+  const name = await card.locator("strong").innerText();
+  const selection = p.waitForRequest(
+    (req) => req.url().endsWith("/genie/chat") && req.method() === "POST",
+  );
+  await card.getByRole("button").click();
+  expect((await selection).postDataJSON().selection.dishId).toMatch(/^D\d{4}$/);
+  await expect(p.locator(".messages .summary").last()).toContainText(name);
+  await expect(p.getByText("Your order was placed successfully.")).toHaveCount(
+    0,
+  );
   await fits(p);
 });

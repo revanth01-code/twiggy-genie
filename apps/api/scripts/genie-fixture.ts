@@ -22,7 +22,7 @@ export function parseEvents(raw: string) {
     calls: events.filter(e => e.event === "tool_call").map(e => e.data.toolName) };
 }
 
-export async function fixture(budget = 600, diet = "veg") {
+export async function fixture(budget = 600, diet = "veg", city="Bengaluru", allergens:string[]=["peanut"]) {
   const headers = { "content-type": "application/json", authorization: "" };
   async function request(path: string, body?: unknown, method?: "DELETE" | "PATCH") {
     return fetch(base + "/api/" + path, {
@@ -35,7 +35,7 @@ export async function fixture(budget = 600, diet = "veg") {
     return dataShape.parse(await response.json());
   }
   const token = z.string().min(1).parse((await json("eval/token", {
-    diet, allergens: ["peanut"], city: "Bengaluru", budget
+    diet, allergens, city, budget
   })).token);
   headers.authorization = "Bearer " + token;
   const userId = z.object({ id: z.string().uuid() }).parse((await json("auth/me")).user).id;

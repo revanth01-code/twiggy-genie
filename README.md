@@ -128,3 +128,7 @@ Preview tokens are cryptographically random, stored as SHA-256 hashes and expire
 ## Phase 8 local verification
 
 Genie can interpret short catalogue requests without inference, recall delivered dishes, and follow simulated deliveries live. The chat supports optional browser dictation and read-aloud. See [Phase 8 acceptance](docs/PHASE_8.md) for verification steps, measurements and limits. No additional service or database migration is needed.
+
+## Phase 9 conversational ordering
+
+Search by dish, restaurant, cuisine or breakfast category with an explicit budget or ETA. Select a verified recommendation, refer to its position or paste its catalogue label. The next step is a cart preview. See [Phase 9 evidence and limitations](docs/PHASE_9.md).

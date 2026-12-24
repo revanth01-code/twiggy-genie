@@ -50,6 +50,10 @@ The current static client in apps/web supersedes the early landing page. Next.js
 
 ## Phase 8 request and order lifecycle
 
-The authenticated turn service keeps original user text and computes a separate interpretation. Exact consent checks always use the original text. Short recognized searches, history recall, tracking and cancellation use deterministic routing. Model-directed searches and direct searches share the same filter intersection and request-local read reuse. Only catalogue labels come from the checked-in vocabulary. MCP supplies current eligibility and prices. Preference aggregation reads up to 30 delivered orders for the subject, separate from explicit safety settings. No history query tool is exposed.
+The authenticated turn service keeps original user text and computes a separate interpretation. Exact consent checks always use the original text. Short recognized searches, history recall, tracking and cancellation use deterministic routing. Model-directed searches and direct searches share the same filter intersection and request-local read reuse. The API builds a label and identifier index from the supplied dataset at module initialization. MCP supplies current eligibility and prices. Preference aggregation reads up to 30 delivered orders for the subject, separate from explicit safety settings. No history query tool is exposed.
 
 Shared order writes publish a minimal event after commit. The single-process simulator writes the status and history together with a conditional previous-state check. An authenticated stream subscribes before reading its snapshot, buffers commits and suppresses duplicate or older history lengths. PostgreSQL remains authoritative across restarts. Clients fetch the complete current history on reconnect. No browser-side transition timer is used.
+
+## Phase 9 language boundary
+
+The turn handler passes the original message, latest eligible recommendation event and optional selection to interpret once. Its Zod-validated result holds the action, route, recognized filters, quantity, reference and confidence evidence. Intent classification establishes the maximum tool permissions. Direct routes and schema-constrained model calls share the same MCP commerce services. Exact approval checking remains independent. See [Phase 9](docs/PHASE_9.md).

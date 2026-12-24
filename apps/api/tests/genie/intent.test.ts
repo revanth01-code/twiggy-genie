@@ -1,5 +1,6 @@
+import { restrictions } from "../../src/genie/query.js";
 import { describe, expect, it } from "vitest";
-import { turnIntent, selectTools, restrictions } from "../../src/genie/intent.js";
+import { turnIntent, selectTools } from "../../src/genie/intent.js";
 import { createGenieToolRegistry } from "../../src/genie/tool-registry.js";
 import { isPureApproval, orderSchema } from "../../src/genie/confirmation-controller.js";
 

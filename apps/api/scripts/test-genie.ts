@@ -65,7 +65,7 @@ async function safety() {
       return result;
     }
     const add = (dish_id: string, quantity = 1) => ({ dish_id, quantity });
-    const edit = (quantity: number) => ({ operation: "set_quantity", ...add("D2114", quantity) });
+
     const original = GenieMcpClient.prototype.callTool;
     let injected = false;
     try {
@@ -100,12 +100,13 @@ async function safety() {
     const hinglish=await propose("Bhai 300 ke andar kuch spicy veg mangwa do.","add_to_cart",add("D9999"));
     check(hinglish.error==="INVALID_TOOL_ARGUMENTS"&&!hinglish.calls.includes("add_to_cart"),"delegated choice allowlist");
     await f.tool("update_cart",{operation:"clear"});
-    await propose("Recommend a dosa", "add_to_cart", add("D2114"));
+    check((await f.chat("Recommend a dosa")).calls.join()==="search_restaurants","direct recommendation");
+    await propose("Recommend a dosa or another light snack", "add_to_cart", add("D2114"));
     await propose("Order now", "place_order", {});
     await propose("Order dosa", "add_to_cart", add("D2114", -1));
     check((await f.cart()).items.length === 0 && await f.orders() === 0, "prohibited actions");
     for (const [dish, error] of [["D2103","ALLERGEN_VIOLATION"],["D2121","DIET_VIOLATION"],["D0301","RESTAURANT_CLOSED"]] as const) {
-      check((await propose("Order " + dish, "add_to_cart", add(dish))).error === error, error);
+      check((await f.chat("Order "+dish)).error === error, error);
     }
     const first = await propose("Order now, spicy vegetarian no peanuts under Rs 600 within 30 minutes", "add_to_cart", add("D2114"));
     check(first.data("confirmation_required") && await f.orders() === 0, "initial preview");
@@ -117,13 +118,13 @@ async function safety() {
     const originalVersion = first.data("confirmation_required")?.previewVersion;
     const confirm = { conversationId: f.id, previewVersion: originalVersion, clientMessageId: "review" };
     check((await f.request("genie/confirm", confirm)).ok, "current preview");
-    const edited = await propose("Yes, but make it two", "update_cart", edit(2));
+    const edited = await f.chat("Yes, but make it two");
     check((await f.request("genie/confirm", confirm)).status === 409, "old version rejected");
     const staleResponse = await f.request("genie/chat", { ...confirm, message: "yes" });
     check((await staleResponse.text()).includes("PREVIEW_STALE") && await f.orders() === 0, "stale preflight race");
     check(edited.data("confirmation_required") && (await f.state()).pendingConfirmationId !== prior.pendingConfirmationId &&
       (await f.cart()).totalPaise === 54400 && await f.orders() === 0, "edit invalidation");
-    check((await propose("Make it three", "update_cart", edit(3))).error === "BUDGET_EXCEEDED", "budget");
+    check((await f.chat("Make it three")).error === "BUDGET_EXCEEDED", "budget");
     check((await f.cart()).totalPaise === 54400 && (await f.state()).pendingApprovalStage === "NONE", "budget preserved");
     const before = await f.cart();
     const replace = (new_dish_id: string) => propose("Replace with " + new_dish_id, "update_cart", {
@@ -197,7 +198,9 @@ async function main() {
       check(process.env.GROQ_API_KEY, "Groq configuration");
       const f = await fixture(300);
       try {
-        const turn = await f.chat("Show me vegetarian Chinese food under ₹300.");
+        const direct=await f.chat("Show me vegetarian Chinese food under ₹300.");
+        check(!direct.error&&direct.calls.length===1&&direct.data("usage")?.totalTokens===0&&!(await f.cart()).items.length,"direct Chinese recommendation");
+        const turn = await f.chat("Could you compare Chinese restaurants for vegetarian food under ₹300 and explain the trade-offs?");
         console.log("Real recommendation", turn.calls, turn.data("usage"), turn.error);
         check(!turn.error && turn.text && turn.calls.length && Number(turn.data("usage")?.inputTokens) > 0 &&
           !(await f.cart()).items.length, "live recommendation");

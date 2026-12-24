@@ -2,9 +2,29 @@ import { z } from "zod";
 import type { SafetyUser } from "../safety/safety.service.js";
 import type { ToolCall } from "./tool-registry.js";
 import { prisma } from "../config/prisma.js";
-import { restrictions } from "./intent.js";
+import type { Limits } from "./query.js";
 
-export async function searchPolicy(user: SafetyUser, message: string) {
+// A diet category is a filter, never a literal dish-name requirement.
+export function normalizeSearchSlots(args: Record<string, unknown>) {
+  const result = { ...args };
+  for (const key of ["query", "cuisine"]) {
+    const raw = result[key];
+    if (typeof raw !== "string") continue;
+    const term = raw.trim().replace(/\s+/g, " ").toLowerCase();
+    if (
+      !term ||
+      term === result.diet ||
+      (term === "vegetarian" && ["veg", "jain"].includes(String(result.diet)))
+    )
+      delete result[key];
+    else result[key] = term;
+  }
+  return Object.fromEntries(
+    Object.entries(result).sort(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
+export async function searchPolicy(user: SafetyUser, r: Limits) {
   const c = await prisma.cart.findUnique({
     where: { userId: user.id },
     include: {
@@ -16,7 +36,7 @@ export async function searchPolicy(user: SafetyUser, message: string) {
   const remaining =
     Math.min(user.defaultBudgetPaise, c?.maxBudgetPaise ?? Infinity) -
     (c?.items.reduce((s, i) => s + i.quantity * i.dish.pricePaise, 0) ?? 0);
-  const r = restrictions(message);
+
   return {
     restaurant: c?.restaurantId,
     remaining,
@@ -76,12 +96,7 @@ export async function searchPolicy(user: SafetyUser, message: string) {
         ),
       }))
         if (Number.isFinite(limit)) result[key] = limit;
-      for (const key of ["query", "cuisine"])
-        if (typeof result[key] === "string")
-          result[key] = result[key].trim().replace(/\s+/g, " ").toLowerCase();
-      return Object.fromEntries(
-        Object.entries(result).sort(([a], [b]) => a.localeCompare(b)),
-      );
+      return normalizeSearchSlots(result);
     },
   };
 }
@@ -111,29 +126,10 @@ const restaurant = z.object({
   id: z.string(),
   name: z.string(),
   eligibleDishSummaries: z.array(dish),
+  distanceKm: z.number(),
+  rating: z.number(),
+  cuisine: z.string(),
 });
-export function suggestions(items: unknown) {
-  return z
-    .array(restaurant)
-    .parse(items)
-    .flatMap((r) =>
-      r.eligibleDishSummaries
-        .slice(0, 1)
-        .map(
-          (d) =>
-            d.name +
-            " · ₹" +
-            d.pricePaise / 100 +
-            " at " +
-            r.name +
-            " (" +
-            d.id +
-            ")",
-        ),
-    )
-    .slice(0, 3)
-    .join("\n");
-}
 export function compact(name: string, result: Record<string, unknown>) {
   if (name === "search_restaurants")
     return {
@@ -144,7 +140,7 @@ export function compact(name: string, result: Record<string, unknown>) {
         .parse(result.items)
         .map((r) => ({
           ...r,
-          eligibleDishSummaries: r.eligibleDishSummaries.slice(0, 3),
+          eligibleDishSummaries: r.eligibleDishSummaries.slice(0, 1),
         })),
       total: result.total,
     };

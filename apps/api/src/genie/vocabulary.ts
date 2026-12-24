@@ -1,142 +1,48 @@
-// Unique catalogue labels, without portion suffixes or branch numbers.
-export const cuisines = [
-  "Biryani",
-  "Chinese",
-  "Desserts",
-  "Healthy",
-  "North Indian",
-  "Seafood",
-  "South Indian",
-  "Street Food",
-];
-export const restaurants = [
-  "Biryani Cafe",
-  "Biryani Co",
-  "Biryani Corner",
-  "Biryani Express",
-  "Biryani Hub",
-  "Chaat Corner",
-  "Chaat Darbar",
-  "Chaat Express",
-  "Chaat House",
-  "Chaat Hub",
-  "Chaat Point",
-  "Coastal Co",
-  "Coastal Corner",
-  "Coastal Express",
-  "Coastal Kitchen",
-  "Coastal Point",
-  "Desi Cafe",
-  "Desi Darbar",
-  "Desi House",
-  "Desi Kitchen",
-  "Dosa Cafe",
-  "Dosa Co",
-  "Dosa Darbar",
-  "Dosa Express",
-  "Dosa House",
-  "Dosa Junction",
-  "Dosa Point",
-  "Dragon Corner",
-  "Dragon Express",
-  "Dragon Hub",
-  "Dragon Kitchen",
-  "Dragon Point",
-  "Green Cafe",
-  "Green Express",
-  "Green House",
-  "Green Hub",
-  "Grill Cafe",
-  "Grill Co",
-  "Grill Darbar",
-  "Masala Cafe",
-  "Masala Express",
-  "Masala House",
-  "Masala Junction",
-  "Masala Kitchen",
-  "Masala Point",
-  "Royal Co",
-  "Royal Corner",
-  "Royal Darbar",
-  "Royal Kitchen",
-  "Royal Point",
-  "Spice Express",
-  "Spice House",
-  "Spice Junction",
-  "Spice Kitchen",
-  "Spice Point",
-  "Sweet Co",
-  "Sweet Corner",
-  "Sweet Express",
-  "Sweet House",
-  "Sweet Junction",
-  "Sweet Kitchen",
-  "Sweet Point",
-  "Tadka Cafe",
-  "Tadka Co",
-  "Tadka Express",
-  "Tadka House",
-  "Tadka Junction",
-  "Tadka Point",
-  "Tiffin Cafe",
-  "Tiffin Co",
-  "Tiffin Corner",
-  "Tiffin Darbar",
-  "Tiffin Express",
-  "Tiffin Hub",
-  "Tiffin Junction",
-  "Urban Co",
-  "Urban Darbar",
-  "Urban Express",
-  "Urban Junction",
-  "Urban Kitchen",
-  "Urban Point",
-];
-export const dishes = [
-  "Aloo Paratha",
-  "Bhel Puri",
-  "Butter Chicken",
-  "Chettinad Chicken",
-  "Chicken Kathi Roll",
-  "Chilli Paneer",
-  "Chocolate Brownie",
-  "Chole Bhature",
-  "Crab Masala",
-  "Dabeli",
-  "Dal Makhani",
-  "Egg Biryani",
-  "Egg Fried Rice",
-  "Fish Fry",
-  "Fruit Custard",
-  "Grilled Chicken Bowl",
-  "Gulab Jamun",
-  "Hyderabadi Chicken Biryani",
-  "Idli Sambar",
-  "Jeera Rice",
-  "Kadai Paneer",
-  "Kung Pao Chicken",
-  "Lemon Rice",
-  "Masala Dosa",
-  "Medu Vada",
-  "Millet Khichdi",
-  "Mutton Biryani",
-  "Mysore Masala Dosa",
-  "Paneer Biryani",
-  "Paneer Butter Masala",
-  "Paneer Tikka Salad",
-  "Pani Puri",
-  "Pav Bhaji",
-  "Peanut Chikki",
-  "Prawn Curry",
-  "Quinoa Salad",
-  "Rasmalai",
-  "Rava Upma",
-  "Rogan Josh",
-  "Schezwan Fried Rice",
-  "Sprouts Chaat",
-  "Vada Pav",
-  "Veg Dum Biryani",
-  "Veg Hakka Noodles",
-  "Veg Manchurian",
-  "Veg Thali",
-];
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+// Only immutable labels and identifiers. Eligibility, opening status and prices stay live.
+const base = dirname(fileURLToPath(import.meta.url));
+const folder = resolve(
+  base,
+  existsSync(resolve(base, "../../../../dataset/dishes.json"))
+    ? "../../../../dataset"
+    : "../../../../../dataset"
+);
+const read = (file: string): unknown => JSON.parse(readFileSync(resolve(folder, file + ".json"), "utf8"));
+const locations = z
+  .array(z.object({ id: z.string(), name: z.string(), city: z.string(), cuisine: z.string() }))
+  .parse(read("restaurants"));
+const records = z
+  .array(z.object({ id: z.string(), name: z.string(), restaurant_id: z.string() }))
+  .parse(read("dishes"));
+export const cuisines = [...new Set(locations.map((r) => r.cuisine))];
+export const restaurants = [...new Set(locations.map((r) => r.name.replace(/ \d+$/, "")))];
+export const dishes = [...new Set(records.map((d) => d.name.split(" (")[0]!))];
+export const byDish = new Map(records.map((d) => [d.id, d]));
+export const branches = new Map(locations.map((r) => [r.name.toLowerCase(), r]));
+export const byRestaurant = new Map(locations.map((r) => [r.id, r]));
+export function presentIn(city: string, filter: { query?: string; cuisine?: string }) {
+  const q = filter.query?.toLowerCase();
+  if (!q && !filter.cuisine) return true;
+  return locations.some(
+    (r) =>
+      r.city === city &&
+      (!filter.cuisine || filter.cuisine === r.cuisine) &&
+      (!q ||
+        r.name.toLowerCase().includes(q) ||
+        records.some((d) => d.restaurant_id === r.id && d.name.toLowerCase().includes(q)))
+  );
+}
+const phrases = new Set([...cuisines, ...restaurants, ...dishes]);
+for (const name of dishes) {
+  const parts = name.split(" ");
+  for (let i = 0; i < parts.length; i++)
+    for (let j = i + 1; j <= parts.length; j++) {
+      const phrase = parts.slice(i, j).join(" ");
+      if (!/^(?:veg|egg|masala|butter|regular|special|chaat)$/i.test(phrase)) phrases.add(phrase);
+    }
+}
+export const terms = new Map([...phrases].map((n) => [n.toLowerCase(), n]));

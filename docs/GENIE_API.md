@@ -32,7 +32,7 @@ Request body: `{}` or no body.
 }
 ```
 
-The response is Server-Sent Events. Safe event types include `message_start`, `text_delta`, `tool_call`, `tool_result`, `cart_updated`, `order_preview`, `confirmation_required`, `high_value_confirmation_required`, `order_placed`, `error`, `usage` and `message_end`.
+The response is Server-Sent Events. Safe event types include `recommendations`, `message_start`, `text_delta`, `tool_call`, `tool_result`, `cart_updated`, `order_preview`, `confirmation_required`, `high_value_confirmation_required`, `order_placed`, `error`, `usage` and `message_end`.
 
 Confirmation IDs and bearer tokens are never emitted. `confirmation_required.previewVersion` is an opaque server preview identifier.
 
@@ -67,3 +67,9 @@ Conversation responses expose pendingCartVersion, pendingProfileVersion and turn
 GET /api/orders/{orderId}/events requires the same bearer authentication as order detail. The UUID and ownership are checked before streaming. Missing authentication returns 401 and foreign orders return 404. Each order_status event has a history-length ID and data containing id, status, totalPaise, estimatedEtaMinutes and statusHistory entries with status and transitionAt. The initial snapshot can already be terminal. Reconnect by issuing another authenticated GET. DELIVERED and CANCELLED close the stream.
 
 The chat stream can include order_tracked with a minimal order, alongside the existing order_placed. Search tool_call data may include normalized arguments. Tool results can include elapsedMs, total and resultIds. Errors can include providerStatus, quota and retryableRead. A pre-stream HTTP 429 reports local concurrency. A streamed GENIE_RATE_LIMITED with providerStatus 429 reports the provider response. No mutation should be replayed automatically. Assumptions appear in assistant text while the original input remains in the user message.
+
+## Phase 9 recommendation selection
+
+A recommendations event belongs to the persisted assistant message. Its source is the originating clientMessageId. Data includes filters, explicit constraints and ordered items with id, name, restaurantId, restaurantName, pricePaise and estimatedEtaMinutes. The same shared schema validates live and stored frames. An empty list resets the previous choices.
+
+POST /api/genie/chat accepts optional selection containing source and dishId. Send message `Select D1431` for a card with that ID, using a new clientMessageId and the original conversationId. Neither price nor a confirmation token is accepted in selection. The server rejects mismatched, foreign or superseded references, reads the current menu and delegates validation to commerce. Checkout still requires the existing preview and approval protocol. A plain view_cart tool result no longer emits cart_updated. The usage event includes inferenceRequests. Optional error category is limited to recognized provider labels.

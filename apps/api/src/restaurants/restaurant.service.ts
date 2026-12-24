@@ -141,6 +141,7 @@ export async function searchRestaurants(
           vegType: dish.vegType,
           pricePaise: dish.pricePaise,
           prepMinutes: dish.prepMinutes,
+          estimatedEtaMinutes: estimatedEtaMinutes(restaurant.latitude,restaurant.longitude,userLocation.latitude,userLocation.longitude,dish.prepMinutes),
           rating: dish.rating
         }))
       };

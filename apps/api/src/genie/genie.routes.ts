@@ -93,6 +93,7 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
         conversationId: parsed.data.conversationId,
         clientMessageId: parsed.data.clientMessageId,
         message: parsed.data.message,
+        selection:parsed.data.selection,
         previewVersion: parsed.data.previewVersion,
         bearerToken,
         response: reply.raw,
