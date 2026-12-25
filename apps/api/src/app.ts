@@ -26,6 +26,13 @@ export async function buildApp(): Promise<FastifyInstance> {
       : false
   });
 
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.url.split("?")[0] !== "/mcp") return;
+    const origin = request.headers.origin;
+    if (origin !== undefined && origin !== new URL(env.frontendUrl).origin) {
+      return reply.status(403).send({error:{code:"FORBIDDEN",message:"Untrusted MCP origin"}});
+    }
+  });
   await app.register(cors, {
     origin: env.frontendUrl,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]

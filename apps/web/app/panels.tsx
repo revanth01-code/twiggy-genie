@@ -101,6 +101,7 @@ export function Menu({
     [err, error] = useState("");
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     set(undefined);
     error("");
     api
@@ -112,6 +113,9 @@ export function Menu({
           "&query=" +
           encodeURIComponent(query),
         page(dish),
+        "GET",
+        undefined,
+        controller.signal,
       )
       .then((data) => {
         if (current) {
@@ -124,6 +128,7 @@ export function Menu({
       });
     return () => {
       current = false;
+      controller.abort();
     };
   }, [api, number, query, version, user]);
   return (
@@ -186,7 +191,7 @@ export function Menu({
                     ? "Vegetarian"
                     : d.vegType === "nonveg"
                       ? "Non-vegetarian"
-                      : d.vegType}
+                      : "Contains egg"}
                   {d.jainFriendly ? " · Jain-friendly" : ""}
                 </p>
                 <small>
@@ -254,14 +259,32 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
     [total, count] = useState(0);
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     const stops: (() => void)[] = [];
     set(undefined);
     error("");
     async function load() {
       try {
         const res = id
-          ? { items: [await api.get("orders/" + id, order)], total: 1 }
-          : await api.get("orders?limit=10&page=" + number, page(order));
+          ? {
+              items: [
+                await api.get(
+                  "orders/" + id,
+                  order,
+                  "GET",
+                  undefined,
+                  controller.signal,
+                ),
+              ],
+              total: 1,
+            }
+          : await api.get(
+              "orders?limit=10&page=" + number,
+              page(order),
+              "GET",
+              undefined,
+              controller.signal,
+            );
         if (!current) return;
         set(res.items);
         count(res.total);
@@ -292,6 +315,7 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
     void load();
     return () => {
       current = false;
+      controller.abort();
       stops.forEach((stop) => stop());
     };
   }, [api, id, v, number]);
@@ -556,7 +580,7 @@ export function CartPanel({
         <p>
           {diets[user.diet]}
           {c.requestedDiet && c.requestedDiet !== user.diet
-            ? " · " + c.requestedDiet
+            ? " · " + diets[c.requestedDiet]
             : ""}{" "}
           · {money(cart.effectiveBudgetPaise)} budget
         </p>

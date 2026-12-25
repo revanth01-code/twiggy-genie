@@ -10,7 +10,11 @@ import { disconnectDatabase } from "../src/config/prisma.js";
 import { prisma } from "../src/config/prisma.js";
 import { OrderSimulator, setActiveOrderSimulator } from "../src/simulator/order-simulator.js";
 
-function getErrorDetails(error: unknown): { errorName: string; errorCode?: string | number } {
+// Only static assertion labels are safe to report. SDK errors may include private request data.
+class McpAssertion extends Error {}
+
+function getErrorDetails(error: unknown): { errorName: string; errorCode?: string | number; assertion?: string } {
+  if (error instanceof McpAssertion) return { errorName: "McpAssertion", assertion: error.message };
   const errorName = error instanceof Error ? error.name : "UnknownError";
   if (typeof error === "object" && error !== null && "code" in error &&
       (typeof error.code === "string" || typeof error.code === "number")) {
@@ -298,7 +302,7 @@ async function main(): Promise<void> {
             open_only: true,
             limit: 20
           });
-          if (search.isError) throw new Error("MCP search_restaurants failed");
+          if (search.isError) throw new McpAssertion("MCP search_restaurants failed");
 
           const menu = await callTool(client, "get_menu", {
             restaurant_id: "R085",
@@ -307,7 +311,7 @@ async function main(): Promise<void> {
             min_spice_level: 4,
             max_eta: 30
           });
-          if (menu.isError) throw new Error("MCP get_menu failed");
+          if (menu.isError) throw new McpAssertion("MCP get_menu failed");
 
           const constraints = await callTool(client, "set_order_constraints", {
             diet: "veg",
@@ -316,18 +320,18 @@ async function main(): Promise<void> {
             min_spice_level: 3,
             max_eta: 30
           }, "Cart mutation");
-          if (constraints.isError) throw new Error("MCP set_order_constraints failed");
+          if (constraints.isError) throw new McpAssertion("MCP set_order_constraints failed");
 
           const add = await callTool(client, "add_to_cart", { dish_id: "D2114", quantity: 1 }, "Cart mutation");
-          if (add.isError) throw new Error("MCP add_to_cart failed");
+          if (add.isError) throw new McpAssertion("MCP add_to_cart failed");
 
           const mild = await callTool(client, "update_cart", {
             operation: "swap", old_dish_id: "D2114", new_dish_id: "D2101"
           }, "Cart guardrail");
           if (!mild.isError || !JSON.stringify(mild.structuredContent).includes("CART_CONSTRAINT_CONFLICT"))
-            throw new Error("MCP swap must enforce the minimum spice level");
+            throw new McpAssertion("MCP swap must enforce the minimum spice level");
           const unsafe = await callTool(client, "add_to_cart", { dish_id: "D0002", quantity: 1 }, "Cart guardrail");
-          if (!unsafe.isError) throw new Error("MCP allowed a vegetarian user's nonveg dish");
+          if (!unsafe.isError) throw new McpAssertion("MCP allowed a vegetarian user's nonveg dish");
 
           const peanutDish = await measure("Find allergen guardrail fixture", () => prisma.dish.findFirst({
             where: {
@@ -342,7 +346,7 @@ async function main(): Promise<void> {
               { dish_id: peanutDish.id, quantity: 1 },
               "Cart guardrail"
             );
-            if (!allergenResult.isError) throw new Error("MCP allowed a peanut-allergic user to add peanut dish");
+            if (!allergenResult.isError) throw new McpAssertion("MCP allowed a peanut-allergic user to add peanut dish");
           }
 
           const closedDish = await measure("Find closed-restaurant guardrail fixture", () =>
@@ -355,7 +359,7 @@ async function main(): Promise<void> {
               { dish_id: closedDish.id, quantity: 1 },
               "Cart guardrail"
             );
-            if (!closedResult.isError) throw new Error("MCP allowed an item from a closed restaurant");
+            if (!closedResult.isError) throw new McpAssertion("MCP allowed an item from a closed restaurant");
           }
 
           const crossRestaurant = await callTool(
@@ -364,7 +368,7 @@ async function main(): Promise<void> {
             { dish_id: "D0001", quantity: 1 },
             "Cart guardrail"
           );
-          if (!crossRestaurant.isError) throw new Error("MCP allowed a cross-restaurant cart mutation");
+          if (!crossRestaurant.isError) throw new McpAssertion("MCP allowed a cross-restaurant cart mutation");
 
           const overBudget = await callTool(
             client,
@@ -372,17 +376,17 @@ async function main(): Promise<void> {
             { operation: "set_quantity", dish_id: "D2114", quantity: 2 },
             "Cart guardrail"
           );
-          if (!overBudget.isError) throw new Error("MCP allowed an over-budget cart quantity");
+          if (!overBudget.isError) throw new McpAssertion("MCP allowed an over-budget cart quantity");
 
           const cart = await callTool(client, "view_cart", {});
-          if (cart.isError) throw new Error("MCP view_cart failed");
+          if (cart.isError) throw new McpAssertion("MCP view_cart failed");
 
           const preview = await callTool(client, "preview_order", {}, "Confirmation operation");
-          if (preview.isError) throw new Error("MCP preview_order failed");
+          if (preview.isError) throw new McpAssertion("MCP preview_order failed");
           const previewData = preview.structuredContent as
             | { success: boolean; preview: { confirmation_id: string; totalPaise: number } }
             | undefined;
-          if (!previewData?.preview.confirmation_id) throw new Error("MCP preview returned no confirmation");
+          if (!previewData?.preview.confirmation_id) throw new McpAssertion("MCP preview returned no confirmation");
 
           const wakeCountBeforePlacement = simulatorWakeCompletions;
           const placed = await callTool(
@@ -391,14 +395,14 @@ async function main(): Promise<void> {
             { confirmation_id: previewData.preview.confirmation_id },
             "Order operation"
           );
-          if (placed.isError) throw new Error("MCP place_order failed");
+          if (placed.isError) throw new McpAssertion("MCP place_order failed");
           if (simulatorWakeCompletions !== wakeCountBeforePlacement + 1) {
-            throw new Error("MCP place_order did not wake the order simulator");
+            throw new McpAssertion("MCP place_order did not wake the order simulator");
           }
           const placedData = placed.structuredContent as
             | { success: boolean; order: { id: string } }
             | undefined;
-          if (!placedData?.order.id) throw new Error("MCP place_order returned no order");
+          if (!placedData?.order.id) throw new McpAssertion("MCP place_order returned no order");
           ownedOrderId = placedData.order.id;
 
           const replay = await callTool(
@@ -407,10 +411,10 @@ async function main(): Promise<void> {
             { confirmation_id: previewData.preview.confirmation_id },
             "Confirmation replay guardrail"
           );
-          if (replay.isError) throw new Error("MCP replayed confirmation failed idempotently");
+          if (replay.isError) throw new McpAssertion("MCP replayed confirmation failed idempotently");
 
           const tracked = await callTool(client, "track_order", { order_id: placedData.order.id }, "Simulator-dependent order operation");
-          if (tracked.isError) throw new Error("MCP track_order failed");
+          if (tracked.isError) throw new McpAssertion("MCP track_order failed");
 
           const cancelled = await callTool(
             client,
@@ -418,10 +422,10 @@ async function main(): Promise<void> {
             { order_id: placedData.order.id, reason: "MCP integration test" },
             "Simulator-dependent order operation"
           );
-          if (cancelled.isError) throw new Error("MCP cancel_order failed");
+          if (cancelled.isError) throw new McpAssertion("MCP cancel_order failed");
 
           const update = await callTool(client, "update_cart", { operation: "clear" }, "Cart mutation");
-          if (update.isError) throw new Error("MCP update_cart failed");
+          if (update.isError) throw new McpAssertion("MCP update_cart failed");
         } else if (subject === decodeJwt(tokenB).sub) {
           const nonJain = await measure("Find Jain guardrail fixture", () => prisma.dish.findFirst({
             where: { jainFriendly: false, restaurant: { city: "Pune", isOpen: true } }
@@ -433,7 +437,7 @@ async function main(): Promise<void> {
               { dish_id: nonJain.id, quantity: 1 },
               "Cart guardrail"
             );
-            if (!result.isError) throw new Error("MCP allowed a Jain user to add a non-Jain dish");
+            if (!result.isError) throw new McpAssertion("MCP allowed a Jain user to add a non-Jain dish");
           }
           if (ownedOrderId) {
             const foreignTrack = await callTool(
@@ -442,14 +446,14 @@ async function main(): Promise<void> {
               { order_id: ownedOrderId },
               "Order ownership guardrail"
             );
-            if (!foreignTrack.isError) throw new Error("MCP exposed another user's order through track_order");
+            if (!foreignTrack.isError) throw new McpAssertion("MCP exposed another user's order through track_order");
             const foreignCancel = await callTool(
               client,
               "cancel_order",
               { order_id: ownedOrderId, reason: "unauthorized" },
               "Order ownership guardrail"
             );
-            if (!foreignCancel.isError) throw new Error("MCP allowed another user to cancel an order");
+            if (!foreignCancel.isError) throw new McpAssertion("MCP allowed another user to cancel an order");
           }
         } else if (subject === decodeJwt(tokenC).sub) {
           const nonveg = await measure("Find eggetarian guardrail fixture", () => prisma.dish.findFirst({
@@ -462,7 +466,7 @@ async function main(): Promise<void> {
               { dish_id: nonveg.id, quantity: 1 },
               "Cart guardrail"
             );
-            if (!result.isError) throw new Error("MCP allowed an eggetarian user to add a nonveg dish");
+            if (!result.isError) throw new McpAssertion("MCP allowed an eggetarian user to add a nonveg dish");
           }
         } else if (subject === decodeJwt(tokenD).sub) {
           const highValueAdd = await callTool(
@@ -471,16 +475,16 @@ async function main(): Promise<void> {
             { dish_id: "D0621", quantity: 5 },
             "High-value cart mutation"
           );
-          if (highValueAdd.isError) throw new Error("MCP high-value add_to_cart failed");
+          if (highValueAdd.isError) throw new McpAssertion("MCP high-value add_to_cart failed");
 
           const firstPreview = await callTool(client, "preview_order", {}, "High-value confirmation");
-          if (firstPreview.isError) throw new Error("MCP high-value preview failed");
+          if (firstPreview.isError) throw new McpAssertion("MCP high-value preview failed");
           const firstPreviewData = firstPreview.structuredContent as
             | { preview: { confirmation_id: string; requires_additional_confirmation: boolean } }
             | undefined;
           if (!firstPreviewData?.preview.confirmation_id ||
               firstPreviewData.preview.requires_additional_confirmation !== true) {
-            throw new Error("MCP high-value preview did not require a second confirmation");
+            throw new McpAssertion("MCP high-value preview did not require a second confirmation");
           }
 
           const firstPlacement = await callTool(
@@ -495,18 +499,18 @@ async function main(): Promise<void> {
           if (firstPlacement.isError ||
               firstPlacementData?.highValue?.high_value_confirmation_required !== true ||
               firstPlacementData.highValue.orderCreated !== false) {
-            throw new Error("MCP high-value challenge placed an order or failed to request confirmation");
+            throw new McpAssertion("MCP high-value challenge placed an order or failed to request confirmation");
           }
 
           const finalPreview = await callTool(client, "preview_order", {
             high_value_challenge_id: firstPreviewData.preview.confirmation_id
           }, "High-value final confirmation");
-          if (finalPreview.isError) throw new Error("MCP high-value final preview failed");
+          if (finalPreview.isError) throw new McpAssertion("MCP high-value final preview failed");
           const finalPreviewData = finalPreview.structuredContent as
             | { preview: { confirmation_id: string } }
             | undefined;
           if (!finalPreviewData?.preview.confirmation_id) {
-            throw new Error("MCP high-value final preview returned no confirmation");
+            throw new McpAssertion("MCP high-value final preview returned no confirmation");
           }
 
           const finalPlacement = await callTool(
@@ -515,18 +519,18 @@ async function main(): Promise<void> {
             { confirmation_id: finalPreviewData.preview.confirmation_id },
             "High-value final order"
           );
-          if (finalPlacement.isError) throw new Error("MCP high-value final placement failed");
+          if (finalPlacement.isError) throw new McpAssertion("MCP high-value final placement failed");
           const finalPlacementData = finalPlacement.structuredContent as
             | { order: { id: string } }
             | undefined;
-          if (!finalPlacementData?.order.id) throw new Error("MCP high-value final placement returned no order");
+          if (!finalPlacementData?.order.id) throw new McpAssertion("MCP high-value final placement returned no order");
           const tracked = await callTool(
             client,
             "track_order",
             { order_id: finalPlacementData.order.id },
             "High-value order tracking"
           );
-          if (tracked.isError) throw new Error("MCP high-value order could not be tracked");
+          if (tracked.isError) throw new McpAssertion("MCP high-value order could not be tracked");
         }
       } finally {
         await measure("MCP client shutdown", () => client.close());

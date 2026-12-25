@@ -70,7 +70,13 @@ test("profile, login, catalogue, cart editing, approval and history", async ({
   await button(p, "Log out").click();
   await p.getByLabel("Email").fill(credentials.email);
   await p.getByLabel("Password").fill(credentials.password);
+  const login = p.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/auth/login") && r.request().method() === "POST",
+    { timeout: 30000 },
+  );
   await button(p, "Log in").click();
+  expect((await login).status()).toBe(200);
   await p.getByRole("link", { name: "Explore dishes", exact: true }).click();
   await p.getByLabel("Find a dish").fill("Mysore Masala Dosa");
   await button(p, "Search").click();
@@ -113,7 +119,9 @@ test("profile, login, catalogue, cart editing, approval and history", async ({
   await button(p, "Close drawer").click();
   await button(p, "Open navigation").click();
   await p.getByRole("dialog").getByRole("link", { name: "Orders" }).click();
-  await expect(p.getByText("View order")).toBeVisible();
+  await expect(
+    p.getByRole("link", { name: "View order", exact: true }),
+  ).toBeVisible();
   await fits(p);
   await button(p, "Open navigation").click();
   await button(p, "Log out").click();
@@ -126,6 +134,20 @@ test("real Groq browser order", async ({ page: p }) => {
   test.skip(process.env.LIVE_GROQ !== "true", "Opt-in live inference only");
   await account(p);
   await p.getByLabel("Message Genie").fill("");
+  await p.evaluate(() => {
+    const original = window.fetch;
+    const listeners = { active: 0, peak: 0 };
+    Object.assign(window, { listeners });
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith("/events") && init?.signal) {
+        listeners.peak = Math.max(listeners.peak, ++listeners.active);
+        init.signal.addEventListener("abort", () => listeners.active--, {
+          once: true,
+        });
+      }
+      return original(input, init);
+    };
+  });
   await shot(p, "chat");
   const calls: string[] = [];
   p.on("request", (r) => {
@@ -180,6 +202,10 @@ test("real Groq browser order", async ({ page: p }) => {
   await shot(p, "tracking");
   await p.getByText("All orders").click();
   await expect(p.locator(".order")).toHaveCount(1);
+  await p.getByRole("link", { name: "Explore dishes" }).first().click();
+  await expect
+    .poll(() => p.evaluate(() => Reflect.get(window, "listeners")))
+    .toEqual({ peak: 1, active: 0 });
 });
 
 test("stream error, typed approval, interrupted placement and isolated account", async ({
@@ -373,4 +399,60 @@ test("mobile recommendations, safe formatting and selection without consent", as
     0,
   );
   await fits(p);
+});
+
+test("network profile for discovery, continuation and new chat", async ({
+  page: p,
+}) => {
+  const reads: string[] = [];
+  p.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (r.method() === "GET" && path.includes("/api/"))
+      reads.push(
+        path.endsWith("/conversations")
+          ? "history"
+          : path.includes("/conversations/")
+            ? "thread"
+            : path.split("/").at(-1)!,
+      );
+  });
+  await account(p, 1200);
+  const sample = async (q: string) => {
+    const done = p.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        r.url().includes("/genie/conversations/"),
+    );
+    await send(p, q);
+    await (await done).finished();
+    await expect(p.getByRole("log")).toContainText(q);
+    await expect(p.locator(".choice button").first()).toBeEnabled();
+  };
+  expect(reads.splice(0).sort()).toEqual(["cart", "history"]);
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await p.route("**/api/genie/conversations", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const first = sample("North Indian under 500");
+  await expect(p.getByRole("log")).toContainText("North Indian under 500");
+  resume();
+  await first;
+  expect(reads.splice(0).sort()).toEqual(["history", "thread"]);
+  await p.route("**/api/genie/conversations/*", async (route) => {
+    await expect(p.getByRole("log")).toContainText("North Indian under 500");
+    await expect(p.getByRole("log")).toContainText("South Indian under 500");
+    await expect(p.getByText("Your cart is empty")).toBeVisible();
+    await expect(p.locator(".loading")).toHaveCount(0);
+    await route.continue();
+  });
+  await sample("South Indian under 500");
+  expect(reads.splice(0)).toEqual(["thread"]);
+  await button(p, "New chat").click();
+  await expect(p.locator(".welcome")).toBeVisible();
+  await expect(p.getByLabel("Message Genie")).toBeEnabled();
+  expect(reads).toEqual([]);
 });

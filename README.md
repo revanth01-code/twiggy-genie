@@ -66,19 +66,9 @@ Set `NEXT_PUBLIC_API_URL=http://localhost:4000` for the web build and `FRONTEND_
 
 ## MCP testing
 
-Start the API with `JWT_SECRET` set, then use the MCP Inspector:
+See [external client setup, security and acceptance](docs/MCP_INTEROPERABILITY.md). Use a fresh sandbox identity issued by the local `/api/eval/token` endpoint. Synthetic JWT subjects without a database user cannot authenticate. Never store credentials in a project file.
 
-```powershell
-npx @modelcontextprotocol/inspector
-```
-
-Open the Inspector, enter `http://localhost:4000/mcp`, and provide `Authorization: Bearer <token>`. Generate a local token with `pnpm exec tsx apps/api/scripts/make-dev-token.ts --subject synthetic-user-a --expires 300`; never commit the token or secret.
-
-Automated MCP testing uses the official client SDK:
-
-```powershell
-pnpm test:mcp
-```
+Run `pnpm test:mcp` for the official SDK suite. With the local production build running on port 4000, run `pnpm --filter @twiggy/api exec tsx scripts/test-interop.ts` for the independent HTTP and database checks. Both use simulated orders.
 
 ## Dataset
 

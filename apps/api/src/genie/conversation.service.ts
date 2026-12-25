@@ -118,6 +118,7 @@ export async function persistAssistantMessage(
   },
   structuredEvents: unknown
 ) {
+  const start=performance.now();
   await prisma.$transaction([
     prisma.genieMessage.create({
       data: {
@@ -141,5 +142,6 @@ export async function persistAssistantMessage(
       }
     })
   ]);
+  if(process.env.MCP_QUERY_TIMING==="true")console.info("timing persist",Math.round(performance.now()-start));
 }
 

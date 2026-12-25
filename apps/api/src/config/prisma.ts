@@ -16,8 +16,17 @@ const pool = new Pool({
   allowExitOnIdle: false
 });
 
+// Opt-in local measurements. Release immediately, never return the connection.
+export async function measureCheckout() {
+  if(process.env.MCP_QUERY_TIMING!=="true")throw new Error("Timing mode required");
+  const start=performance.now();
+  const connection=await pool.connect();
+  connection.release();
+  return Math.round(performance.now()-start);
+}
+
 const adapter = new PrismaPg(pool);
-export const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({ adapter, log: process.env.MCP_QUERY_TIMING === "true" ? [{ emit: "event", level: "query" }] : [] });
 
 export async function disconnectDatabase(): Promise<void> {
   await prisma.$disconnect();

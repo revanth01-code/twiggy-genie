@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "test": "vitest run tests/stream.test.ts",
+    "test": "vitest run tests/stream.test.ts tests/client.test.ts",
     "test:browser": "playwright test",
     "build": "next build",
     "typecheck": "tsc -p tsconfig.json --noEmit",

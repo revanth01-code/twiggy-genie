@@ -1,6 +1,11 @@
 import { z } from "zod";
-import { recommendationsSchema, selectionSchema, type Recommendations } from "@twiggy/shared";
-import { constraintsSchema } from "../cart/cart.service.js";
+import {
+  pendingSlotSchema,
+  recommendationsSchema,
+  selectionSchema,
+  type Recommendations
+} from "@twiggy/shared";
+import { constraintsSchema, intersect } from "../safety/limits.js";
 import { selectionVerb, turnIntent } from "./intent.js";
 
 import { cuisines, terms, branches, byDish, byRestaurant, restaurants } from "./vocabulary.js";
@@ -8,6 +13,14 @@ import { allergenAliases } from "@twiggy/shared";
 
 const aliases = new Map(
   Object.entries({
+    sweet: "Desserts",
+    sweets: "Desserts",
+    dessert: "Desserts",
+    mithai: "Desserts",
+    meetha: "Desserts",
+    mitha: "Desserts",
+    मीठा: "Desserts",
+    मिठाई: "Desserts",
     "n indian": "North Indian",
     "s indian": "South Indian",
     "n indian food": "North Indian",
@@ -81,9 +94,15 @@ export function translate(raw: string) {
     .replace(/[’‘]/g, "'")
     .trim()
     .toLowerCase()
+    .replace(/\bi'm\b/g, "i am")
+    .replace(/\b(?:i|we)'d like\b/g, "want")
     .replace(/\s+/g, " ")
     .replace(/[.!।]+$/, "")
     .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 2406))
+    .replace(/\b(?:andar|ander)\b/g, "andar")
+    .replace(/\b(?:dikaho|dikhaao|dikha do|dikhao)\b/g, "show")
+    .replace(/\b(?:fod|fo+od|food+)\b/g, "food")
+    .replace(/\b(?:eggetarian|egg[ -]?vegetarian|ovo[ -]?vegetarian)\b/g, "eggetarian")
     .replace(/^(?:bhai|भाई)[, ]+/, "")
     .replace(/(?:₹|rs\.? |inr )(\d+) (ke andar|के अंदर)/g, "$1 $2")
     .replace(/\b(?:pure veg|shakahari|shaakahari)\b/g, "veg")
@@ -146,6 +165,7 @@ const frame = z.object({
   memory: z.enum(["usual", "last", "previous", "reorder"]).optional(),
   assumption: z.string().optional(),
   question: z.string().optional(),
+  pending: pendingSlotSchema.optional(),
   evidence: z.string(),
   explicitAction: z.boolean(),
   chooseOne: z.boolean().default(false)
@@ -187,27 +207,17 @@ export function restrictions(input: string): Limits {
         : {})
   };
 }
-export function intersect(a: Limits, b: Limits): Limits {
-  const combined: Limits = { ...a, ...b };
-  const diet = (["jain", "veg", "eggetarian", "nonveg"] as const).find((d) => a.diet === d || b.diet === d);
-  if (diet) combined.diet = diet;
-  if (a.excluded_allergens || b.excluded_allergens)
-    combined.excluded_allergens = [
-      ...new Set([...(a.excluded_allergens ?? []), ...(b.excluded_allergens ?? [])])
-    ];
-  for (const key of ["max_total", "max_eta", "max_spice_level", "min_spice_level"] as const) {
-    if (a[key] != null && b[key] != null)
-      combined[key] = (key === "min_spice_level" ? Math.max : Math.min)(a[key], b[key]);
-  }
-  return combined;
-}
 function link(phrase: string) {
   const singular = phrase
     .split(" ")
     .map((w) => (terms.has(w) ? w : w.endsWith("s") && terms.has(w.slice(0, -1)) ? w.slice(0, -1) : w))
     .join(" ");
   const exact = aliases.get(singular) ?? terms.get(singular) ?? terms.get(singular + "s");
-  if (exact) return { name: exact, correction: phrase !== exact.toLowerCase() ? exact : undefined };
+  if (exact)
+    return {
+      name: exact,
+      correction: phrase !== exact.toLowerCase() ? exact : undefined
+    };
   if (phrase.length < 5 || phrase.length > 40) return;
   const max = phrase.length >= 14 ? 2 : 1;
   const candidates = [...terms]
@@ -221,7 +231,7 @@ function link(phrase: string) {
 const ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"];
 const display = /^(.+?)\s*[·•]\s*(?:rs\.?|₹|inr)\s*\d+(?:\.\d+)?\s+at\s+(.+?)\s*\((d\d{4})\)$/;
 const fillers =
-  /\b(?:please|i|am|me|can|you|some|a|an|the|want|would|like|have|looking|for|find|show|suggest|recommend|nearby|near|around|restaurants?|places?|centres?|centers?|food|options?|dish(?:es)?|cuisine|something|anything|and|with|that|lunch|dinner|rupees|in|to|my|is|any|only|at|from|of|today|now|deliver|delivery|served|arrives?|serve)\b/g;
+  /\b(?:actually|instead|need|craving|please|i|am|me|can|you|some|a|an|the|want|would|like|have|looking|for|find|show|suggest|recommend|nearby|near|around|restaurants?|places?|centres?|centers?|food|options?|dish(?:es)?|cuisine|something|anything|and|with|that|lunch|dinner|rupees|in|to|my|is|any|only|at|from|of|today|now|deliver|delivery|served|arrives?|serve)\b/g;
 const clean = (s: string) =>
   s
     .replace(/[^\p{L}\p{M}\d_]+/gu, " ")
@@ -291,12 +301,60 @@ function resolveReference(
   }
 }
 
+type DiscoverySlot = {
+  text: string;
+  pending?: z.infer<typeof pendingSlotSchema>;
+  assumption?: string;
+  ambiguous?: boolean;
+};
+
+function discoverySlot(text: string, prior?: Recommendations): DiscoverySlot | undefined {
+  const phrase = text.replace(/\?$/, "").trim();
+  const number = phrase.match(
+    /^(?:(?:what|how) about |(?:try |for |actually |instead ))?(₹|rs\.? ?|inr )?(\d+)(?: (rupees?|minutes?|mins?|servings?))?(?: instead)?$/
+  );
+  if (number) {
+    const n = Number(number[2]);
+    const unit = number[3];
+    const explicit =
+      number[1] || unit?.startsWith("rupee")
+        ? "budget"
+        : unit?.startsWith("min")
+          ? "eta"
+          : unit
+            ? "servings"
+            : undefined;
+    if (number[1] && unit && !unit.startsWith("rupee")) return { text, ambiguous: true };
+    const pending = prior?.pending;
+    const amount = prior?.constraints.max_total != null && n > 20 && !/^\d+$/.test(phrase);
+    const kind = explicit ?? pending ?? (amount ? "budget" : undefined);
+    if (kind === "budget" && n > 0 && n <= 10000000)
+      return {
+        text: "under " + n,
+        assumption: !explicit ? "a budget of ₹" + n : undefined
+      };
+    if (kind === "eta" && n > 0 && n <= 1440) return { text: "within " + n + " minutes" };
+    if (kind === "servings" && n >= 1 && n <= 20 && prior) return { text: "for " + n };
+    if (!kind && /^for /.test(phrase) && n >= 1 && n <= 20 && prior) return { text: "for " + n };
+    return { text, ambiguous: true };
+  }
+  const missing = phrase.match(
+    /(?:^|\s)((?:under|below|up to|(?:my )?budget(?: is| of)?|within|for)(?: (?:unclear|unknown|unsure|₹|rs\.?|minutes?|mins?|servings?))?)$/
+  );
+  if (!missing) return;
+  const cue = missing[1]!;
+  return {
+    text: phrase.slice(0, missing.index).trim(),
+    pending: /^within|minutes?|mins?/.test(cue) ? "eta" : /^for/.test(cue) ? "servings" : "budget"
+  };
+}
+
 export function interpret(
   raw: string,
   previous?: Recommendations,
   selection?: z.infer<typeof selectionSchema>
 ): Frame {
-  const normalized = translate(raw);
+  let normalized = translate(raw);
   const intent = turnIntent(normalized);
   const build = (route: Frame["route"], evidence: string, extra: Partial<Frame> = {}) =>
     frame.parse({
@@ -352,6 +410,13 @@ export function interpret(
       constraints: previous?.items.some((i) => i.id === id) ? previous.constraints : {}
     });
   }
+  // Resolve only typed discovery slots. This stage never changes the action intent.
+  const slot = intent === "read" ? discoverySlot(normalized, previous) : undefined;
+  if (slot?.ambiguous) return ask("Is that a budget in rupees, a delivery time or a number of servings?");
+  if (slot) normalized = slot.text;
+  const correction = normalized.match(/^(?:no|not)\s+([^,]+),\s*(.+)$/);
+  if (intent === "read" && correction && cuisines.some((c) => c.toLowerCase() === correction[1]))
+    normalized = correction[2]!;
   const modifiers = extractModifiers(normalized);
   if (typeof modifiers === "string") return ask(modifiers);
   const { limits, stripped } = modifiers;
@@ -435,9 +500,39 @@ export function interpret(
       .replace(fillers, " ")
   );
   const linked = link(main);
+  const topic: NonNullable<Frame["search"]> = {};
+  if (restaurant) topic.restaurant_id = restaurant;
+  if (linked) {
+    if (cuisines.includes(linked.name) && !restaurant) topic.cuisine = linked.name;
+    else topic.query = linked.name;
+  } else if (main === "breakfast") topic.cuisine = "South Indian";
+  if (nearby && !restaurant) topic.sort = "distance";
+  if (slot?.pending) {
+    const prior = !main && !restaurant && !nearby ? previous : undefined;
+    const search = prior?.filters ?? topic;
+    if (main && !linked && main !== "breakfast")
+      return ask("Which dish or cuisine should I use for that limit?");
+    return build("clarify", "missing discovery parameter", {
+      intent: "clarify",
+      explicitAction: false,
+      pending: slot.pending,
+      search,
+      constraints: prior ? inherited : limits,
+      quantity: prior?.servings,
+      question:
+        slot.pending === "eta"
+          ? "How many minutes can delivery take?"
+          : slot.pending === "servings"
+            ? "How many servings (1–20)?"
+            : "What is your maximum budget in rupees?"
+    });
+  }
   const reference = resolveReference(normalized, intent, main, previous, restaurant, !!count);
   if (reference === "ambiguous")
-    return ask("Which recommendation should I use? Select a dish or give its ID.");
+    return {
+      ...ask("Which recommendation should I use? Select a dish or give its ID."),
+      reference: previous?.source
+    };
   if (reference) {
     const action =
       !normalized.includes("?") && (intent === "add" || /^(?:the |that |this )/.test(normalized));
@@ -455,18 +550,23 @@ export function interpret(
     !restaurant &&
     !nearby &&
     !/\b(?:food|restaurants?|dinner|lunch|breakfast)\b/.test(normalized) &&
-    ((!main && Object.keys(limits).length > 0) || /^(?:other|another|cheaper|more)$/.test(main));
+    ((!main && (Object.keys(limits).length > 0 || quantity !== undefined)) ||
+      /^(?:other|another|cheaper|more)$/.test(main));
+  const broad =
+    /^(?:good|nice|tasty|delicious|yummy|popular|best|great|achha|accha|badhiya)$/.test(main) &&
+    /\b(?:something|anything|food|craving|want|need|recommend|suggest|show)\b/.test(normalized);
   const generic =
     Object.keys(limits).length > 0 || nearby || /\b(?:breakfast|dinner|lunch)\b/.test(normalized);
-  if (intent === "read" && (linked || restaurant || (generic && !main) || main === "breakfast" || follow)) {
-    const search: NonNullable<Frame["search"]> = follow ? { ...previous.filters } : {};
-    if (restaurant) search.restaurant_id = restaurant;
-    if (linked) {
-      if (cuisines.includes(linked.name) && !restaurant) search.cuisine = linked.name;
-      else search.query = linked.name;
-    } else if (main === "breakfast") search.cuisine = "South Indian";
-    if (nearby && !restaurant) search.sort = "distance";
-    const constraints = follow ? inherited : limits;
+  if (
+    intent === "read" &&
+    (linked || restaurant || broad || (generic && !main) || main === "breakfast" || follow)
+  ) {
+    const search = follow ? previous.filters : topic;
+    // A replacement applies only to a temporary discovery ceiling. Persistent
+    // profile and cart limits are intersected again in the shared service.
+    const constraints = follow ? { ...inherited } : limits;
+    if (follow && limits.max_total !== undefined) constraints.max_total = limits.max_total;
+    if (follow && limits.max_eta !== undefined) constraints.max_eta = limits.max_eta;
     if (
       constraints.min_spice_level != null &&
       constraints.max_spice_level != null &&
@@ -478,10 +578,12 @@ export function interpret(
       follow ? "refinement" : linked?.correction ? "unique fuzzy match" : "catalogue filters",
       {
         constraints,
-        quantity,
+        quantity: quantity ?? (follow ? previous.servings : undefined),
         search,
         assumption:
-          linked?.correction ?? (main === "breakfast" ? "South Indian breakfast dishes" : undefined),
+          slot?.assumption ??
+          linked?.correction ??
+          (main === "breakfast" ? "South Indian breakfast dishes" : undefined),
         reference: follow ? previous.source : undefined
       }
     );
@@ -507,8 +609,14 @@ export function interpret(
     !!limits.diet &&
     /\b(?:something|anything)\b/.test(stripped) &&
     !clean(main.replace(/\b(?:order|add|buy|get|give)\b/g, ""));
+  const contextual =
+    intent === "read" &&
+    previous &&
+    !restaurant &&
+    /\b(?:similar|those|these|them|same|earlier|previous|it|that)\b/.test(normalized);
   return build("model", "validated tool interpretation", {
-    constraints: limits,
+    constraints: contextual ? inherited : limits,
+    reference: contextual ? previous.source : undefined,
     quantity,
     chooseOne,
     search: restaurant ? { restaurant_id: restaurant } : nearby ? { sort: "distance" } : undefined

@@ -5,8 +5,9 @@ import { prisma } from "../config/prisma.js";
 import { readEnvironment } from "../config/env.js";
 import { CommerceError } from "../common/errors.js";
 import { estimatedEtaMinutes } from "../delivery/eta.service.js";
-import { effectiveBudget, validateAllergens, validateDiet } from "../safety/safety.service.js";
-import type { SafetyUser, CartConstraints } from "../safety/safety.service.js";
+import { effectiveBudget, effectiveDiet, validateAllergens, validateDiet } from "../safety/safety.service.js";
+import { constraintsFromCart } from "../safety/limits.js";
+import type { SafetyUser } from "../safety/safety.service.js";
 import { createOpaqueToken, hashSnapshot, hashToken } from "../confirmations/confirmation.service.js";
 import { notifyOrderSimulator } from "../simulator/order-simulator.js";
 
@@ -17,24 +18,6 @@ export const placeOrderSchema = z.object({
 export const cancelOrderSchema = z.object({
   reason: z.string().trim().min(1).max(500).optional()
 }).strict();
-
-function constraintsFromCart(cart: {
-  excludedAllergens: string[];
-  requestedDiet: string | null;
-  maxBudgetPaise: number | null;
-  maxEtaMinutes: number | null;
-  minSpiceLevel: number | null;
-  maxSpiceLevel: number | null;
-}): CartConstraints {
-  return {
-    excludedAllergens: cart.excludedAllergens,
-    ...(cart.requestedDiet ? { diet: cart.requestedDiet as CartConstraints["diet"] } : {}),
-    ...(cart.maxBudgetPaise !== null ? { maxBudgetPaise: cart.maxBudgetPaise } : {}),
-    ...(cart.maxEtaMinutes !== null ? { maxEtaMinutes: cart.maxEtaMinutes } : {}),
-    ...(cart.minSpiceLevel !== null ? { minSpiceLevel: cart.minSpiceLevel } : {}),
-    ...(cart.maxSpiceLevel !== null ? { maxSpiceLevel: cart.maxSpiceLevel } : {})
-  };
-}
 
 function deliveryLocation(user: SafetyUser) {
   if (user.latitude !== null && user.longitude !== null) {
@@ -233,7 +216,7 @@ export async function previewOrder(user: SafetyUser, body: unknown) {
       deliveryCity: user.city,
       estimatedLocationUsed: current.location.estimated,
       applicableRestrictions: {
-        diet: user.diet,
+        diet: effectiveDiet(user, current.constraints),
         savedAllergens: user.allergens,
         excludedAllergens: current.constraints.excludedAllergens ?? [],
         effectiveBudgetPaise: effectiveBudget(user, current.constraints),

@@ -92,3 +92,11 @@ Derive signals per request from recent delivered orders. Require a repeated dish
 ## Phase 9 · one interpretation and explicit references
 
 Use an immutable local label index and the existing edit-distance algorithm. Load identifiers from the dataset and perform fresh eligibility checks through commerce services. Persist bounded cards in existing assistant events. A button identifies a source turn and candidate ID, and the server verifies both within the authenticated conversation. New searches start a new set of search-specific restrictions. Explicit refinements and selection keep prior hard limits. Profile and active cart constraints always apply. Skip fuzzy matching for authorization and safety. Use the existing Groq structured tool inputs for complex requests. No additional dependencies or remote services were required.
+
+## Phase 9B · external MCP clients
+
+Retain per-request database-backed bearer authorization and the existing 24-hour evaluation token contract. Keep production discovery at ten tools. Advertise typed inputs, outputs and side-effect hints. Authorize and validate independently of hints. Restrict external order projections to public commerce fields. Persist only tighter cart constraints through the shared transactional service. Invalid origin requests are rejected before dispatch. External hosts must collect human consent, transmit hard limits and check actual outcomes. Native multi-user OAuth is a separate design decision. No OAuth proxy or service credential was added. See [the interoperability report](MCP_INTEROPERABILITY.md).
+
+## Phase 9.2 · Reuse conversation events for pending discovery parameters
+
+Adopt deterministic typed discovery and scoped model commands with existing commerce enforcement. Use latest assistant events as checkpoints and retain original messages. Native structured generation worked in the research harness but added provider dependence and failed one request. No additional runtime, database, package or OAuth change is required. Keep GET coalescing local to one session. Reconcile uncertain writes from server reads. See [comparison](PHASE_9_2.md).

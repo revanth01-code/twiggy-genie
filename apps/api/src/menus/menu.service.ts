@@ -1,3 +1,4 @@
+import { catalogueLimits } from "../safety/limits.js";
 import { z } from "zod";
 import { ALLOWED_DIETS, CITY_FALLBACK_COORDINATES } from "@twiggy/shared";
 import { prisma } from "../config/prisma.js";
@@ -60,23 +61,7 @@ export async function getMenu(
       parsed.min_spice_level > parsed.max_spice_level) {
     throw new CommerceError("VALIDATION_ERROR", "min_spice_level cannot exceed max_spice_level");
   }
-  const extraExclusions = parsed.excluded_allergens
-    ? parsed.excluded_allergens.split(",").map((value) => value.trim()).filter(Boolean)
-    : [];
-  const constraints: CartConstraints = {
-    ...activeConstraints,
-    diet: parsed.diet ?? activeConstraints?.diet,
-    excludedAllergens: [
-      ...(activeConstraints?.excludedAllergens ?? []),
-      ...extraExclusions
-    ],
-    maxEtaMinutes: parsed.max_eta ?? activeConstraints?.maxEtaMinutes,
-    minSpiceLevel: parsed.min_spice_level ?? activeConstraints?.minSpiceLevel,
-    maxSpiceLevel: parsed.max_spice_level ?? activeConstraints?.maxSpiceLevel,
-    maxBudgetPaise: parsed.max_price
-      ? parsed.max_price * 100
-      : activeConstraints?.maxBudgetPaise
-  };
+  const constraints = await catalogueLimits(user,parsed,activeConstraints);
   const location = userLocation(user);
   const dishes = await prisma.dish.findMany({
     where: {
@@ -84,7 +69,7 @@ export async function getMenu(
       ...(parsed.query ? { name: { contains: parsed.query, mode: "insensitive" } } : {}),
       ...(parsed.jain_friendly !== undefined ? { jainFriendly: parsed.jain_friendly === "true" } : {}),
       spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
-      ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
+      pricePaise: { lte: constraints.maxBudgetPaise },
       ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {})
     },
     orderBy: [{ id: "asc" }]
@@ -102,11 +87,13 @@ export async function getMenu(
       validateDiet(user, { ...dish, restaurant: { isOpen: restaurant.isOpen, city: restaurant.city } }, constraints);
     } catch (error) {
       if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
     }
     try {
       validateAllergens(user, { ...dish, restaurant: { isOpen: restaurant.isOpen, city: restaurant.city } }, constraints);
     } catch (error) {
       if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
     }
     if (!restaurant.isOpen) reasons.push("RESTAURANT_CLOSED");
     if (constraints.maxEtaMinutes !== undefined && eta > constraints.maxEtaMinutes) reasons.push("ETA_EXCEEDED");
@@ -153,23 +140,7 @@ export async function searchDishes(
   activeConstraints?: CartConstraints
 ) {
   const parsed = menuSearchSchema.parse(rawFilters);
-  const extraExclusions = parsed.excluded_allergens
-    ? parsed.excluded_allergens.split(",").map((value) => value.trim()).filter(Boolean)
-    : [];
-  const constraints: CartConstraints = {
-    ...activeConstraints,
-    diet: parsed.diet ?? activeConstraints?.diet,
-    excludedAllergens: [
-      ...(activeConstraints?.excludedAllergens ?? []),
-      ...extraExclusions
-    ],
-    maxEtaMinutes: parsed.max_eta ?? activeConstraints?.maxEtaMinutes,
-    minSpiceLevel: parsed.min_spice_level ?? activeConstraints?.minSpiceLevel,
-    maxSpiceLevel: parsed.max_spice_level ?? activeConstraints?.maxSpiceLevel,
-    maxBudgetPaise: parsed.max_price
-      ? parsed.max_price * 100
-      : activeConstraints?.maxBudgetPaise
-  };
+  const constraints = await catalogueLimits(user,parsed,activeConstraints);
   const location = userLocation(user);
   const dishes = await prisma.dish.findMany({
     where: {
@@ -182,7 +153,7 @@ export async function searchDishes(
       ...(parsed.query ? { name: { contains: parsed.query, mode: "insensitive" } } : {}),
       ...(parsed.jain_friendly !== undefined ? { jainFriendly: parsed.jain_friendly === "true" } : {}),
       spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
-      ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
+      pricePaise: { lte: constraints.maxBudgetPaise },
       ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {})
     },
     include: { restaurant: true },
@@ -201,11 +172,13 @@ export async function searchDishes(
       validateDiet(user, { ...dish, restaurant: dish.restaurant }, constraints);
     } catch (error) {
       if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
     }
     try {
       validateAllergens(user, { ...dish, restaurant: dish.restaurant }, constraints);
     } catch (error) {
       if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
     }
     if (!dish.restaurant.isOpen) reasons.push("RESTAURANT_CLOSED");
     if (constraints.maxEtaMinutes !== undefined && eta > constraints.maxEtaMinutes) reasons.push("ETA_EXCEEDED");
@@ -265,11 +238,13 @@ export async function getDish(user: SafetyUser, dishId: string) {
     validateDiet(user, { ...dish, restaurant: dish.restaurant });
   } catch (error) {
     if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
   }
   try {
     validateAllergens(user, { ...dish, restaurant: dish.restaurant });
   } catch (error) {
     if (error instanceof CommerceError) reasons.push(error.code);
+      else throw error;
   }
   if (!dish.restaurant.isOpen) reasons.push("RESTAURANT_CLOSED");
   return {

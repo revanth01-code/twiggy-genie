@@ -1,7 +1,7 @@
 import { candidateSchema, recommendationsSchema, type Recommendations } from "@twiggy/shared";
 import { z } from "zod";
-import { constraintsSchema } from "../cart/cart.service.js";
-import { intersect, type Frame, type Limits } from "./query.js";
+import { constraintsSchema } from "../safety/limits.js";
+import type { Frame, Limits } from "./query.js";
 import type { ToolCall } from "./tool-registry.js";
 
 const events = z.array(z.object({ event: z.string(), data: z.unknown() }));
@@ -9,7 +9,7 @@ export function recent(messages: { role: string; structuredEvents: unknown }[]) 
   for (const message of messages) {
     if (message.role !== "ASSISTANT") continue;
     const parsed = events.safeParse(message.structuredEvents);
-    if (!parsed.success) continue;
+    if (!parsed.success) return;
     for (const event of parsed.data.reverse()) {
       if (["order_placed", "cart_updated", "order_preview"].includes(event.event)) return;
       if (event.event === "recommendations") {
@@ -18,6 +18,9 @@ export function recent(messages: { role: string; structuredEvents: unknown }[]) 
         return rec.data;
       }
     }
+    // A completed turn without candidates ends the prior topic. Do not
+    // revive stale cards after a different question or a failed search.
+    return;
   }
 }
 const item = candidateSchema.pick({ id: true, name: true, pricePaise: true, estimatedEtaMinutes: true });
@@ -66,30 +69,9 @@ export function recommendation(
   });
 }
 
-export async function applyLimits(call: ToolCall, raw: Record<string, unknown>, limits: Limits) {
+export async function applyLimits(call: ToolCall, limits: Limits) {
   if (!Object.keys(limits).length) return;
-  const active = z
-    .object({
-      excludedAllergens: z.array(z.string()).optional(),
-      requestedDiet: constraintsSchema.shape.diet.nullish(),
-      maxBudgetPaise: z.number().nullish(),
-      maxEtaMinutes: z.number().nullish(),
-      minSpiceLevel: z.number().nullish(),
-      maxSpiceLevel: z.number().nullish()
-    })
-    .parse(raw);
-  const merged = intersect(
-    {
-      diet: active.requestedDiet ?? undefined,
-      excluded_allergens: active.excludedAllergens,
-      max_total: active.maxBudgetPaise ? active.maxBudgetPaise / 100 : undefined,
-      max_eta: active.maxEtaMinutes ?? undefined,
-      min_spice_level: active.minSpiceLevel ?? undefined,
-      max_spice_level: active.maxSpiceLevel ?? undefined
-    },
-    limits
-  );
-  return (await call("set_order_constraints", constraintsSchema.parse(merged))).cart;
+  return (await call("set_order_constraints", constraintsSchema.parse(limits))).cart;
 }
 export function emptyMessage(city: string, frame: Frame, exists: boolean) {
   const label = frame.search?.query ?? frame.search?.cuisine ?? "dishes";

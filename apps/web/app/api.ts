@@ -45,7 +45,7 @@ export const cartSchema = z.object({
   eligibilityIssues: z.array(str),
   constraints: z.object({
     excludedAllergens: z.array(str).optional(),
-    requestedDiet: str.nullish(),
+    requestedDiet: z.enum(ALLOWED_DIETS).nullish(),
     maxEtaMinutes: num.nullish(),
     minSpiceLevel: num.nullish(),
     maxSpiceLevel: num.nullish(),
@@ -207,15 +207,40 @@ export function client(token = "", expire = () => {}) {
         : "Request failed. Please refresh.",
     );
   }
+  // Coalesce only outstanding reads on this authenticated client. A write
+  // establishes a new generation even if the old read has not settled.
+  const reads = new Map<string, Promise<unknown>>();
+  function read(path: string, signal?: AbortSignal) {
+    if (signal)
+      return request(
+        path,
+        "GET",
+        undefined,
+        AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+      ).then((r) => r.json() as Promise<unknown>);
+    const existing = reads.get(path);
+    if (existing) return existing;
+    const pending = request(path, "GET")
+      .then((r) => r.json() as Promise<unknown>)
+      .finally(() => {
+        if (reads.get(path) === pending) reads.delete(path);
+      });
+    reads.set(path, pending);
+    return pending;
+  }
   return {
     async get<T extends z.ZodTypeAny>(
       path: string,
       schema: T,
       method = "GET",
       body?: unknown,
+      signal?: AbortSignal,
     ): Promise<z.output<T>> {
+      if (method !== "GET") reads.clear();
       const result = schema.safeParse(
-        await (await request(path, method, body)).json(),
+        method === "GET"
+          ? await read(path, signal)
+          : await (await request(path, method, body)).json(),
       );
       if (!result.success)
         throw new Error(
@@ -253,6 +278,7 @@ export function client(token = "", expire = () => {}) {
       signal: AbortSignal,
       append: (event: Event) => void,
     ) {
+      reads.clear();
       const response = await request(
         "genie/chat",
         "POST",

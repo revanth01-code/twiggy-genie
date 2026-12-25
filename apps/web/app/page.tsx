@@ -258,6 +258,7 @@ export default function Home() {
     login(undefined);
     prefill("");
     notify(expired ? "Session expired. Log in again." : "");
+    navigate("login");
     location.hash = "login";
   }
   useEffect(() => {
@@ -318,7 +319,11 @@ export default function Home() {
       {route === "home" ? (
         <Landing start={start} signed={!!session} />
       ) : !session ? (
-        <Access key={route} signup={route === "signup"} enter={enter} />
+        <Access
+          key={route === "signup" ? "signup" : "login"}
+          signup={route === "signup"}
+          enter={enter}
+        />
       ) : (
         <Workspace
           key={session.user.id}

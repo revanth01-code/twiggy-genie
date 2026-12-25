@@ -413,7 +413,9 @@ export default function Workspace({
   );
   const conversationId = screen === "chat" ? id : undefined;
   const [active, setActive] = useState(conversationId);
-  const chatId = conversationId ?? active;
+  const chatId = screen === "chat" ? conversationId : active;
+  const dirty = useRef(new Set(["history", "cart"]));
+  const loaded = useRef<{ page?: number; thread?: string }>({});
   const lines = useMemo(() => (current ? messages(current) : []), [current]);
   const preview = useMemo(
     () => pending(current, cart, user),
@@ -449,20 +451,55 @@ export default function Workspace({
   }, [route, screen, conversationId]);
   useEffect(() => {
     let valid = true;
-    if (busy) return;
-    load(true);
+    if (guard.current) return;
+    const needed = new Set(dirty.current);
+    const historyUpdated = needed.has("thread");
+    if (loaded.current.page !== index) needed.add("history");
+    if (!chatId) loaded.current.thread = undefined;
+    if (chatId && loaded.current.thread !== chatId) needed.add("thread");
+    if (!needed.size) {
+      load(false);
+      return;
+    }
+    const controller = new AbortController();
+    load(needed.has("thread") || needed.has("cart") || needed.has("orders"));
     Promise.all([
-      api.get("genie/conversations?limit=20&page=" + index, page(thread)),
-      api.get("cart", cartSchema),
-      chatId ? api.get("genie/conversations/" + chatId, thread) : undefined,
-      uncertain ? api.get("orders?limit=1", page(order)) : undefined,
+      needed.has("history")
+        ? api.get("genie/conversations?limit=20&page=" + index, page(thread))
+        : undefined,
+      needed.has("cart") ? api.get("cart", cartSchema) : undefined,
+      chatId && needed.has("thread")
+        ? api.get(
+            "genie/conversations/" + chatId,
+            thread,
+            "GET",
+            undefined,
+            controller.signal,
+          )
+        : undefined,
+      needed.has("orders") ? api.get("orders?limit=1", page(order)) : undefined,
     ])
       .then(([data, c, t]) => {
-        if (!valid) return;
-        list(data.items);
-        count(data.total);
-        showCart(c);
-        select(t);
+        if (!valid || guard.current) return;
+        for (const key of needed) dirty.current.delete(key);
+        if (data) {
+          loaded.current.page = index;
+          list(data.items);
+          count(data.total);
+        }
+        if (c) showCart(c);
+        if (t) {
+          loaded.current.thread = t.id;
+          select(t);
+          if (!data && index === 1 && historyUpdated)
+            list((rows) =>
+              [
+                { ...t, messages: t.messages.slice(-1) },
+                ...rows.filter((row) => row.id !== t.id),
+              ].slice(0, 20),
+            );
+        }
+        if (historyUpdated) stream([]);
         if (
           streamError.current &&
           t &&
@@ -487,12 +524,14 @@ export default function Workspace({
       });
     return () => {
       valid = false;
+      controller.abort();
     };
-  }, [api, chatId, index, rev, busy, user, uncertain]);
+  }, [api, chatId, index, rev]);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [lines, live, screen]);
   function refresh() {
+    dirty.current = new Set(["cart", "history", "thread", "orders"]);
     error("");
     reload((n) => n + 1);
   }
@@ -504,7 +543,7 @@ export default function Workspace({
     write("");
     open("");
     paginate(1);
-    refresh();
+    stream([]);
     input.current?.focus();
   }
   async function action(fn: () => Promise<void>) {
@@ -521,12 +560,15 @@ export default function Workspace({
           : failure(e),
       );
       lock(true);
+      dirty.current = new Set(["cart", "history", "thread", "orders"]);
     } finally {
       guard.current = false;
       abort.current = null;
-      stream([]);
       working(false);
-      load(true);
+      if (dirty.current.size) {
+        load(true);
+        reload((n) => n + 1);
+      }
     }
   }
   function send(
@@ -547,23 +589,9 @@ export default function Workspace({
     void action(async () => {
       const controller = new AbortController();
       abort.current = controller;
-      const cid =
-        chatId ?? (await api.get("genie/conversations", thread, "POST", {})).id;
-      if (controller.signal.aborted) return;
-      setActive(cid);
-      location.hash = "chat/" + cid;
       const clientMessageId = crypto.randomUUID();
-      const version = approving ? preview?.previewVersion : undefined;
-      const payload = {
-        conversationId: cid,
-        clientMessageId,
-        previewVersion: version,
-      };
-      if (button) {
-        const check = await api.get("genie/confirm", approval, "POST", payload);
-        if (check.clientMessageId !== clientMessageId)
-          throw new Error("Preview changed. Refresh before confirming.");
-      }
+      dirty.current.add("thread");
+      if (!chatId || index !== 1) dirty.current.add("history");
       const time = new Date().toISOString();
       const request = {
         id: clientMessageId,
@@ -582,6 +610,22 @@ export default function Workspace({
       stream([request, reply]);
       write("");
       open("");
+      const cid =
+        chatId ?? (await api.get("genie/conversations", thread, "POST", {})).id;
+      if (controller.signal.aborted) return;
+      setActive(cid);
+      location.hash = "chat/" + cid;
+      const version = approving ? preview?.previewVersion : undefined;
+      const payload = {
+        conversationId: cid,
+        clientMessageId,
+        previewVersion: version,
+      };
+      if (button) {
+        const check = await api.get("genie/confirm", approval, "POST", payload);
+        if (check.clientMessageId !== clientMessageId)
+          throw new Error("Preview changed. Refresh before confirming.");
+      }
       await api.chat(
         { ...payload, message: msg, selection },
         controller.signal,
@@ -592,6 +636,7 @@ export default function Workspace({
           )
             throw new Error("Conversation changed.");
           if (event.event === "error") streamError.current = event.data.code;
+          if (event.event === "order_placed") dirty.current.add("cart");
           if (event.event === "cart_updated")
             showCart(cartSchema.parse(event.data.cart));
           if (event.event === "text_delta")
@@ -616,6 +661,7 @@ export default function Workspace({
       return;
     void action(async () => {
       await api.get("genie/conversations/" + t.id, removed, "DELETE");
+      dirty.current.add("history");
       if (chatId === t.id) {
         setActive(undefined);
         select(undefined);
@@ -624,6 +670,19 @@ export default function Workspace({
       if (history.length === 1 && index > 1) paginate(index - 1);
     });
   }
+  const timeline = [...lines, ...live];
+  // Only the latest receipt for each of the three most recent orders owns a stream.
+  const tracked = new Map<string, string>();
+  for (let i = timeline.length - 1; i >= 0 && tracked.size < 3; i--) {
+    const line = timeline[i]!;
+    const receipt = line.events.find(
+      (e) => e.event === "order_placed" || e.event === "order_tracked",
+    );
+    const orderId = receipt?.data.order.id;
+    if (typeof orderId === "string" && !tracked.has(orderId))
+      tracked.set(orderId, line.id);
+  }
+  const tracking = new Set(tracked.values());
   const navigation = (
     <>
       <Brand />
@@ -782,7 +841,7 @@ export default function Workspace({
         ) : (
           <>
             <div className="log" ref={log} role="log" aria-label="Conversation">
-              {loading && !live.length ? (
+              {loading && !lines.length && !live.length ? (
                 <div className="loading">Checking your chat…</div>
               ) : !lines.length && !live.length ? (
                 <div className="welcome">
@@ -808,42 +867,20 @@ export default function Workspace({
                 </div>
               ) : (
                 <div className="messages">
-                  {[...lines, ...live].map((l, i, all) => (
+                  {timeline.map((l, i, all) => (
                     <Message
                       key={l.id}
                       line={l}
                       live={live.includes(l)}
                       previous={all[i - 1]}
                       api={api}
-                      track={
-                        all
-                          .slice(i + 1)
-                          .filter((a) =>
-                            a.events.some(
-                              (e) =>
-                                e.event === "order_placed" ||
-                                e.event === "order_tracked",
-                            ),
-                          ).length < 3
-                      }
+                      track={tracking.has(l.id)}
                       edit={(q) => {
                         write(q);
                         input.current?.focus();
                       }}
                       choose={
-                        !blocked &&
-                        !all
-                          .slice(i + 1)
-                          .some((row) =>
-                            row.events.some((e) =>
-                              [
-                                "recommendations",
-                                "cart_updated",
-                                "order_placed",
-                                "order_preview",
-                              ].includes(e.event),
-                            ),
-                          )
+                        !blocked && i === all.length - 1
                           ? (dishId, source) =>
                               send("Select " + dishId, false, {
                                 dishId,
@@ -864,11 +901,7 @@ export default function Workspace({
                   {money(preview.totalPaise)} →
                 </button>
               )}
-              <Voice
-                key={(chatId ?? "new") + String(busy)}
-                disabled={blocked}
-                write={write}
-              />
+              <Voice key={chatId ?? "new"} disabled={blocked} write={write} />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

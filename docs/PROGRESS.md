@@ -180,3 +180,13 @@ Implemented delivered-history preferences, authenticated pushed order updates, H
 ## Phase 9 · local acceptance
 
 Consolidated interpretation, linked live recommendations to the source conversation, added authenticated selection and safe formatting, and verified the reported failures. See the [investigation and measurements](PHASE_9.md) for the audit, sanitized provider evidence, replay coverage and limitations. All 90 source tests and seven browser workflows passed. The targeted replay passed 35 affected rows of the unchanged 40-row dataset with zero checked violations. No full official score was produced. Local changes remain uncommitted and undeployed.
+
+## Phase 9B · local external MCP verification
+
+Audited the ten tools, added input and output guidance and side-effect annotations, restricted order results, and fixed origin validation, catalogue filtering, transactional constraint retention and cart revision reporting. See [external client configurations, 32 manual scenarios, timing and defects](MCP_INTEROPERABILITY.md). A live Groq assistant using a separate HTTP client selected and added one eligible dish without checkout. Its handling of numeric filters was inconsistent. Inspector CLI discovery and view_cart passed. No native Copilot, Claude or ChatGPT acceptance is claimed.
+
+Database verification, typecheck, lint, 99 unit tests, SDK integration, independent HTTP, concurrency, Genie, Phase 8 and Phase 9 integration, seven browser tests including a real Groq order, and local production builds passed. Earlier failed runs and remaining limitations are in the report. No deployment, database reset, paid service or change to the evaluation endpoint.
+
+## Phase 9.2 · Stateful discovery and browser loading
+
+[Local comparison and acceptance](PHASE_9_2.md) covers the compiled baseline, model command prototype and single production hybrid. Typed answers persist in the conversation, catalogue terms cover dessert requests and the workspace avoids unrelated reloads. The measured navigation flow fell from 13 to 5 GETs. Official evaluation data remains untouched.

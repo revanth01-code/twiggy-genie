@@ -54,7 +54,7 @@ export async function registerMcpRoutes(app: FastifyInstance, jwtSecret: string 
       await request.jwtVerify();
     } catch {
       logTiming("authentication_rejected", performance.now() - authenticationStartedAt, { statusCode: 401 });
-      return reply.status(401).send({
+      return reply.header("WWW-Authenticate", "Bearer").status(401).send({
         error: { code: "UNAUTHORIZED", message: "A valid bearer token is required" }
       });
     }
@@ -63,7 +63,7 @@ export async function registerMcpRoutes(app: FastifyInstance, jwtSecret: string 
     const payload = request.user as { sub?: string };
     if (!payload.sub) {
       logTiming("authentication_rejected", performance.now() - startedAt, { statusCode: 401 });
-      return reply.status(401).send({
+      return reply.header("WWW-Authenticate", "Bearer").status(401).send({
         error: { code: "UNAUTHORIZED", message: "Bearer token is missing a subject" }
       });
     }
@@ -115,13 +115,13 @@ export async function registerMcpRoutes(app: FastifyInstance, jwtSecret: string 
   });
 
   app.get("/mcp", async (_request, reply) => {
-    return reply.status(405).send({
+    return reply.header("Allow","POST, OPTIONS").status(405).send({
       error: { code: "METHOD_NOT_ALLOWED", message: "Stateless MCP transport uses POST" }
     });
   });
 
   app.delete("/mcp", async (_request, reply) => {
-    return reply.status(405).send({
+    return reply.header("Allow","POST, OPTIONS").status(405).send({
       error: { code: "METHOD_NOT_ALLOWED", message: "Stateless MCP transport does not issue sessions" }
     });
   });

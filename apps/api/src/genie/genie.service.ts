@@ -212,7 +212,16 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     const parsed = interpret(message, previous, input.selection);
     plan = parsed;
     const { intent, normalized, chooseOne, constraints } = parsed;
-    if (!approval && parsed.question) return say(parsed.question);
+    if (!approval && parsed.question) {
+      if (parsed.reference && previous) resultSet = previous;
+      if (parsed.pending)
+        resultSet = {
+          ...recommendation(input.clientMessageId, [], parsed.search ?? {}, constraints),
+          pending: parsed.pending,
+          servings: parsed.quantity
+        };
+      return say(parsed.question);
+    }
     readOnly = !approval && intent === "read";
     try {
       await client.connect();
@@ -279,6 +288,12 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       // Explicit ID adds without extra restrictions are revalidated inside the cart transaction.
       if (readOnly || parsed.reference || Object.keys(constraints).length) {
         if (parsed.assumption) say("Assuming you meant " + parsed.assumption + ".\n");
+        if (
+          readOnly &&
+          constraints.max_total != null &&
+          constraints.max_total * 100 > user.defaultBudgetPaise
+        )
+          say("Your saved budget of ₹" + user.defaultBudgetPaise / 100 + " still applies.\n");
         const args: Record<string, unknown> = { ...filters };
         if (parsed.quantity && parsed.quantity > 1 && readOnly)
           args.max_price = Math.floor(
@@ -287,7 +302,10 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         const menu = await call(filters.restaurant_id ? "get_menu" : "search_restaurants", args);
         const rows = candidates(menu, parsed.dishId);
         if (readOnly) {
-          resultSet = recommendation(input.clientMessageId, rows, filters, constraints);
+          resultSet = {
+            ...recommendation(input.clientMessageId, rows, filters, constraints),
+            servings: parsed.quantity
+          };
           return say(
             rows.length ? description(rows) : emptyMessage(user.city, parsed, presentIn(user.city, filters))
           );
@@ -303,8 +321,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
             "That choice no longer fits your cart or current restrictions. Which other option would you like?"
           );
         if (Object.keys(constraints).length) {
-          const before = cartShape.parse((await call("view_cart", {})).cart);
-          await applyLimits(call, before.constraints, constraints);
+          await applyLimits(call, constraints);
         }
       }
       if (!dish) throw new TurnError("INVALID_TOOL_ARGUMENTS");
@@ -335,7 +352,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         return say("Which dish should I change the quantity of?");
     }
     if (intent === "add" && cart) {
-      const updated = await applyLimits(call, cart.constraints, constraints);
+      const updated = await applyLimits(call, constraints);
       if (updated) context.cart = cartShape.parse(updated);
       const restaurant = parsed.search?.restaurant_id;
       if (chooseOne) {
@@ -399,7 +416,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       .reverse()
       .filter((m) => m.role !== "ASSISTANT" || !m.content.startsWith("Inferred from delivered orders"))
       .filter((m) => m.role !== "TOOL" && m.content.trim())
-      .slice(-8)
+      .slice(readOnly ? (parsed.reference ? -3 : -1) : -8)
       .map((m) => ({
         role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
         content:

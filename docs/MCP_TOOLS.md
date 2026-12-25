@@ -1,17 +1,17 @@
 # MCP Tools
 
-The MCP endpoint is `POST /mcp` using authenticated Streamable HTTP. MCP requests require `Authorization: Bearer <evaluation-or-user-token>`.
+See [client compatibility and safety](MCP_INTEROPERABILITY.md). The MCP endpoint is `POST /mcp` using authenticated Streamable HTTP. MCP requests require `Authorization: Bearer <evaluation-or-user-token>`.
 
 ## Mandatory tools
 
 ### search_restaurants
 - **Description:** Search actual eligible restaurants and dishes.
 - **Input:** optional `city`, `query`, `cuisine`, `diet`, `max_price` in INR, `min_rating`, `max_eta`, spice range, `excluded_allergens`, `open_only`, `page`, `limit`, `sort`.
-- **Output:** paginated restaurant summaries with paise, distance, eligible dish count and ETA.
+- **Output:** paginated restaurant summaries (three per page by default) with paise, distance, eligible dish count and ETA.
 
 ### get_menu
 - **Description:** Retrieve a restaurant menu by ID such as `R001`.
-- **Input:** `restaurant_id`; optional query, diet, allergens, rupee price, ETA, spice and rating filters.
+- **Input:** `restaurant_id`; optional query, diet, allergens, rupee price, ETA, spice, page, limit and rating filters.
 - **Output:** restaurant and structured dish data with `eligibility` and `ineligibleReasons`.
 
 ### add_to_cart
@@ -57,7 +57,7 @@ Strict operations:
 
 ### set_order_constraints
 - **Input:** optional `diet`, `excluded_allergens`, `max_total` in INR, `max_eta`, spice range.
-- **Safety:** cannot weaken saved diet or allergens or raise the saved budget.
+- **Safety:** cannot weaken saved diet or allergens or raise the effective budget. Partial writes retain existing limits and combine exclusions. Confirm before clearing all cart constraints.
 
 ## Normal workflow
 
@@ -72,7 +72,7 @@ Strict operations:
 
 ## High-value workflow
 
-For totals strictly above Rs. 2,000, the first `place_order` call returns `high_value_confirmation_required: true` and a challenge reference. Obtain separate user approval, call `preview_order` with `high_value_challenge_id`, obtain approval again, then call `place_order` with the final `confirmation_id`.
+For totals strictly above Rs. 2,000, the first `place_order` call returns `high_value_confirmation_required: true` and a challenge reference. After first approval, call `preview_order` with `highValue.high_value_challenge_id`, obtain a distinct second approval of that preview, then call `place_order` with its final `confirmation_id`.
 
 ## Authentication example
 
@@ -87,4 +87,4 @@ $token = $response.token
 
 ## Inspector
 
-Use the MCP Inspector CLI with HTTP transport and an `Authorization: Bearer $token` header. Third-party MCP hosts may require their own OAuth or bearer-header integration; Inspector success does not guarantee every host-specific configuration.
+Follow [the private-header instructions](MCP_INTEROPERABILITY.md). Avoid passing the token on the process command line. Tool discovery alone does not verify an assistant conversation.

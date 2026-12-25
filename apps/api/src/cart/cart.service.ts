@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { ALLOWED_DIETS, normalizeAllergens, CITY_FALLBACK_COORDINATES } from "@twiggy/shared";
+import { CITY_FALLBACK_COORDINATES } from "@twiggy/shared";
 import { prisma } from "../config/prisma.js";
 import { CommerceError } from "../common/errors.js";
 import { estimatedEtaMinutes } from "../delivery/eta.service.js";
 import {
-  effectiveBudget,
+  effectiveBudget, effectiveDiet,
   validateAllergens,
   validateDiet,
   validateQuantity
@@ -12,32 +12,7 @@ import {
 import type { SafetyUser, CartConstraints } from "../safety/safety.service.js";
 import type { VegType } from "../generated/prisma/client.js";
 
-export const constraintsSchema = z.object({
-  excluded_allergens: z.array(z.string()).optional(),
-  max_total: z.number().int().positive().max(10000000).optional(),
-  max_eta: z.number().int().positive().optional(),
-  diet: z.enum(ALLOWED_DIETS).optional(),
-  min_spice_level: z.number().int().min(0).max(5).optional(),
-  max_spice_level: z.number().int().min(0).max(5).optional()
-}).strict();
-
-function constraintsFromCart(cart: {
-  excludedAllergens: string[];
-  requestedDiet: string | null;
-  maxBudgetPaise: number | null;
-  maxEtaMinutes: number | null;
-  minSpiceLevel: number | null;
-  maxSpiceLevel: number | null;
-}): CartConstraints {
-  return {
-    excludedAllergens: cart.excludedAllergens,
-    ...(cart.requestedDiet ? { diet: cart.requestedDiet as CartConstraints["diet"] } : {}),
-    ...(cart.maxBudgetPaise !== null ? { maxBudgetPaise: cart.maxBudgetPaise } : {}),
-    ...(cart.maxEtaMinutes !== null ? { maxEtaMinutes: cart.maxEtaMinutes } : {}),
-    ...(cart.minSpiceLevel !== null ? { minSpiceLevel: cart.minSpiceLevel } : {}),
-    ...(cart.maxSpiceLevel !== null ? { maxSpiceLevel: cart.maxSpiceLevel } : {})
-  };
-}
+import { constraintsSchema, constraintsFromCart, tighten } from "../safety/limits.js";
 
 function locationForUser(user: SafetyUser) {
   if (user.latitude !== null && user.longitude !== null) {
@@ -120,7 +95,7 @@ function cartResponse(
       };
     }>;
     excludedAllergens: string[];
-    requestedDiet: string | null;
+    requestedDiet: NonNullable<CartConstraints["diet"]> | null;
     maxBudgetPaise: number | null;
     maxEtaMinutes: number | null;
     minSpiceLevel: number | null;
@@ -217,39 +192,24 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
     validateDiet(user, dish);
     validateAllergens(user, dish);
 
-    let cart = await tx.cart.findUnique({
-      where: { userId: user.id },
-      include: { items: { include: { dish: true } }, restaurant: true }
+    const current = await tx.cart.findUnique({
+      where: {userId:user.id}, include:{items:{where:{dishId}, select:{quantity:true}}}
     });
-    if (cart?.restaurantId && cart.restaurantId !== dish.restaurantId) {
+    if (current?.restaurantId && current.restaurantId !== dish.restaurantId) {
       throw new CommerceError("CART_RESTAURANT_MISMATCH", "Cart belongs to another restaurant", 409);
     }
-    const constraints = cart ? constraintsFromCart(cart) : {};
+    const constraints = current ? constraintsFromCart(current) : {};
     validateDiet(user, dish, constraints);
     validateAllergens(user, dish, constraints);
-    if (cart?.profileVersion !== undefined && cart.profileVersion !== user.profileVersion) {
+    if (current && current.profileVersion !== user.profileVersion) {
       throw new CommerceError("CART_PROFILE_CHANGED", "Profile changed after cart creation", 409);
     }
     validateSpice(dish.spiceLevel, constraints);
 
-    cart ??= await tx.cart.create({
-      data: {
-        userId: user.id,
-        restaurantId: dish.restaurantId,
-        profileVersion: user.profileVersion
-      },
-      include: { items: { include: { dish: true } }, restaurant: true }
+    const cart = current ?? await tx.cart.create({
+      data: {userId:user.id, restaurantId:dish.restaurantId, profileVersion:user.profileVersion}
     });
-    if (!cart.restaurantId) {
-      cart = await tx.cart.update({
-        where: { id: cart.id },
-        data: { restaurantId: dish.restaurantId, version: { increment: 1 } },
-        include: { items: { include: { dish: true } }, restaurant: true }
-      });
-    }
-    const existing = await tx.cartItem.findUnique({
-      where: { cartId_dishId: { cartId: cart.id, dishId } }
-    });
+    const existing = current?.items[0];
     const newQuantity = existing ? existing.quantity + quantity : quantity;
     validateQuantity(newQuantity);
     await tx.cartItem.upsert({
@@ -257,11 +217,11 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
       create: { cartId: cart.id, dishId, quantity },
       update: { quantity: newQuantity }
     });
-    const authoritative = await tx.cart.findUnique({
+    const authoritative = await tx.cart.update({
       where: { id: cart.id },
+      data: {restaurantId:dish.restaurantId,version:{increment:1}},
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
-    if (!authoritative) throw new CommerceError("VALIDATION_ERROR", "Cart disappeared during mutation", 500);
     const response = cartResponse(user, authoritative, false);
     const budget = effectiveBudget(user, constraints);
     if (response.totalPaise > budget) {
@@ -275,11 +235,7 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
         response.estimatedEtaMinutes > constraints.maxEtaMinutes) {
       throw new CommerceError("ETA_EXCEEDED", "Prospective cart ETA exceeds the constraint", 409);
     }
-    await tx.cart.update({
-      where: { id: cart.id },
-      data: { version: { increment: 1 } }
-    });
-    return { ...response, version: authoritative.version + 1 };
+    return response;
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
@@ -355,8 +311,7 @@ export async function removeCartItem(user: SafetyUser, dishId: string) {
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
     if (!authoritative) throw new CommerceError("VALIDATION_ERROR", "Cart missing after removal", 500);
-    const response = cartResponse(user, authoritative, false);
-    return { ...response, version: authoritative.version + 1 };
+    return cartResponse(user, authoritative, false);
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
@@ -365,7 +320,7 @@ export async function clearCart(user: SafetyUser) {
     const cart = await tx.cart.findUnique({ where: { userId: user.id } });
     if (cart) {
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      await tx.cart.update({
+      const cleared = await tx.cart.update({
         where: { id: cart.id },
         data: {
           restaurantId: null,
@@ -379,6 +334,7 @@ export async function clearCart(user: SafetyUser) {
           version: { increment: 1 }
         }
       });
+      return cartResponse(user,{...cleared,restaurant:null,items:[]},false);
     }
     return emptyCartResponse(user);
   }, { isolationLevel: "Serializable", timeout: 10000 }));
@@ -457,34 +413,29 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown) {
     }
     throw error;
   }
-  if (parsed.min_spice_level !== undefined &&
-      parsed.max_spice_level !== undefined &&
-      parsed.min_spice_level > parsed.max_spice_level) {
-    throw new CommerceError("VALIDATION_ERROR", "Minimum spice cannot exceed maximum spice");
-  }
-  let excludedAllergens: string[] = [];
-  if (parsed.excluded_allergens) excludedAllergens = normalizeAllergens(parsed.excluded_allergens);
   return serialize(() => prisma.$transaction(async (tx) => {
-    let cart = await tx.cart.findUnique({
-      where: { userId: user.id },
-      include: { restaurant: true, items: { include: { dish: true } } }
+    const cart = await tx.cart.findUnique({
+      where: {userId:user.id},
+      include:{restaurant:true, items:{include:{dish:true},orderBy:{dishId:"asc"}}}
     });
-    if (!cart) {
-      cart = await tx.cart.create({
-        data: { userId: user.id, profileVersion: user.profileVersion },
-        include: { restaurant: true, items: { include: { dish: true } } }
-      });
-    }
-    const nextConstraints: CartConstraints = {
-      excludedAllergens,
-      diet: parsed.diet,
-      maxBudgetPaise: parsed.max_total ? parsed.max_total * 100 : undefined,
-      maxEtaMinutes: parsed.max_eta,
-      minSpiceLevel: parsed.min_spice_level,
-      maxSpiceLevel: parsed.max_spice_level
+    const nextConstraints = tighten(cart ? constraintsFromCart(cart) : {}, parsed);
+    effectiveDiet(user,nextConstraints);
+    const data = {
+      excludedAllergens: nextConstraints.excludedAllergens ?? [],
+      requestedDiet: nextConstraints.diet ?? null,
+      maxBudgetPaise: nextConstraints.maxBudgetPaise ?? null,
+      maxEtaMinutes: nextConstraints.maxEtaMinutes ?? null,
+      minSpiceLevel: nextConstraints.minSpiceLevel ?? null,
+      maxSpiceLevel: nextConstraints.maxSpiceLevel ?? null,
+      profileVersion: user.profileVersion
     };
+    if(!cart) {
+      const created=await tx.cart.create({data:{...data,userId:user.id}});
+      return cartResponse(user,{...created,restaurant:null,items:[]},false);
+    }
     for (const item of cart.items) {
       try {
+        validateSpice(item.dish.spiceLevel,nextConstraints);
         validateDiet(user, item.dish, nextConstraints);
         validateAllergens(user, item.dish, nextConstraints);
       } catch (error) {
@@ -520,20 +471,7 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown) {
         );
       }
     }
-    const updated = await tx.cart.update({
-      where: { id: cart.id },
-      data: {
-        excludedAllergens,
-        requestedDiet: parsed.diet ?? null,
-        maxBudgetPaise: parsed.max_total ? parsed.max_total * 100 : null,
-        maxEtaMinutes: parsed.max_eta ?? null,
-        minSpiceLevel: parsed.min_spice_level ?? null,
-        maxSpiceLevel: parsed.max_spice_level ?? null,
-        profileVersion: user.profileVersion,
-        version: { increment: 1 }
-      },
-      include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
-    });
-    return cartResponse(user, updated, false);
+    const updated=await tx.cart.update({where:{id:cart.id},data:{...data,version:{increment:1}}});
+    return cartResponse(user,{...cart,...updated},false);
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }

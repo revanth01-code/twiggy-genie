@@ -65,6 +65,14 @@ export function Voice({
       document.removeEventListener("visibilitychange", hide);
     };
   }, []);
+  useEffect(() => {
+    if (disabled && ref.current) {
+      const current = ref.current;
+      ref.current = null;
+      current.abort();
+      set(false);
+    }
+  }, [disabled]);
   function toggle() {
     if (ref.current) {
       ref.current.stop();

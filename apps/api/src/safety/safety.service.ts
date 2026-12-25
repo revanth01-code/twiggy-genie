@@ -40,7 +40,7 @@ export interface DishForSafety {
 
 export function effectiveDiet(user: SafetyUser, constraints?: CartConstraints): Diet {
   const requested = constraints?.diet;
-  if (!requested) return user.diet;
+  if (!requested || requested === user.diet) return user.diet;
   if (user.diet === "jain") return "jain";
   if (user.diet === "veg" && requested === "jain") return "jain";
   if (user.diet === "veg" && requested === "veg") return "veg";

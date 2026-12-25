@@ -55,7 +55,7 @@ export function normalizeAllergens(values: string[]): (typeof CANONICAL_ALLERGEN
   const normalized = values.map((value) => {
     const key = value.trim().replace(/[- ]+/g, " ").toLowerCase();
     const canonical = allergenAliases[key] ?? allergenAliases[value.trim()];
-    if (!canonical) throw new Error(`Unsupported allergen: ${value}`);
+    if (typeof canonical !== "string") throw new Error(`Unsupported allergen: ${value}`);
     return canonical;
   });
   return [...new Set(normalized)];

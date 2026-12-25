@@ -1,3 +1,4 @@
+import { catalogueLimits } from "../safety/limits.js";
 import { z } from "zod";
 import { ALLOWED_DIETS, CITY_FALLBACK_COORDINATES } from "@twiggy/shared";
 import { prisma } from "../config/prisma.js";
@@ -36,26 +37,8 @@ export async function searchRestaurants(
     throw new CommerceError("VALIDATION_ERROR", "min_spice_level cannot exceed max_spice_level");
   }
   const city = parsed.city ?? user.city;
-  const normalizedExcluded = parsed.excluded_allergens
-    ? parsed.excluded_allergens.split(",").map((value) => value.trim()).filter(Boolean)
-    : [];
-  const constraints: CartConstraints = {
-    ...activeConstraints,
-    diet: parsed.diet ?? activeConstraints?.diet,
-    excludedAllergens: [
-      ...(activeConstraints?.excludedAllergens ?? []),
-      ...normalizedExcluded
-    ],
-    maxBudgetPaise: parsed.max_price
-      ? parsed.max_price * 100
-      : activeConstraints?.maxBudgetPaise
-  };
-  if (parsed.max_eta !== undefined) {
-    constraints.maxEtaMinutes = parsed.max_eta;
-  }
-  if (parsed.min_spice_level !== undefined) constraints.minSpiceLevel = parsed.min_spice_level;
-  if (parsed.max_spice_level !== undefined) constraints.maxSpiceLevel = parsed.max_spice_level;
-
+  if (city !== user.city) throw new CommerceError("CITY_MISMATCH","Restaurant search must use your delivery city",409);
+  const constraints = await catalogueLimits(user,parsed,activeConstraints);
   const effectiveDietValue = effectiveDiet(user, constraints);
   const exclusions = effectiveExclusions(user, constraints);
   const userLocation = user.latitude !== null && user.longitude !== null
@@ -67,7 +50,7 @@ export async function searchRestaurants(
     ...(effectiveDietValue === "jain" ? { vegType: "veg", jainFriendly: true } : {}),
     ...(effectiveDietValue === "eggetarian" ? { vegType: { in: ["veg", "egg"] } } : {}),
     ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {}),
-    ...(parsed.max_price !== undefined ? { pricePaise: { lte: parsed.max_price * 100 } } : {}),
+    pricePaise: { lte: constraints.maxBudgetPaise },
     spiceLevel: { gte: constraints.minSpiceLevel, lte: constraints.maxSpiceLevel },
 
   };

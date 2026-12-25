@@ -2,7 +2,7 @@ import { z } from "zod";
 import { buildApp } from "../src/app.js";
 import { disconnectDatabase, prisma } from "../src/config/prisma.js";
 import { fixture, check, parseEvents } from "./genie-fixture.js";
-import { subscriberCount } from "../src/orders/order-events.js";
+import { closeOrderStreams, subscriberCount } from "../src/orders/order-events.js";
 import { OrderSimulator } from "../src/simulator/order-simulator.js";
 import { preferences } from "../src/genie/preferences.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -239,6 +239,7 @@ async function main() {
     );
   } finally {
     globalThis.fetch = real;
+    closeOrderStreams();
     await sim.stop();
     await f.mcp.close();
     await other.mcp.close();

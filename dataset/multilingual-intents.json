@@ -1,0 +1,1718 @@
+[
+  {
+    "id": "en-01",
+    "language": "en",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "chiness fod under 400",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-02",
+    "language": "en",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "spicy jain food without peanuts under 350 within 30 minutes",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["peanut"],
+          "max_total": 350,
+          "max_eta": 30,
+          "min_spice_level": 3,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-03",
+    "language": "en",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "let's go with the second one",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0226", "name": "Medu Vada", "restaurantName": "Tiffin Hub 10", "pricePaise": 22000 },
+            { "id": "D0227", "name": "Masala Dosa", "restaurantName": "Tiffin Hub 10", "pricePaise": 25000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-04",
+    "language": "en",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "make it two",
+        "previousContext": {
+          "cartDishId": "D0227"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-05",
+    "language": "en",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "order no peanutz",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-06",
+    "language": "en",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "North Indian under",
+        "expect": {
+          "intent": "clarify",
+          "cuisine": "North Indian",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "en"
+        }
+      },
+      {
+        "text": "500",
+        "previousContext": {
+          "filters": { "cuisine": "North Indian" },
+          "pending": "budget"
+        },
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "max_total": 500,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-07",
+    "language": "en",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "yes, place the order",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-08",
+    "language": "en",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "where is my order?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-09",
+    "language": "en",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "masala dosaa nearby",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-10",
+    "language": "en",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "South Indian under 400",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      },
+      {
+        "text": "within 25 minutes",
+        "previousContext": {
+          "filters": { "cuisine": "South Indian" },
+          "constraints": { "max_total": 400 }
+        },
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 400,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-01",
+    "language": "hi",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "३०० रुपये के अंदर शाकाहारी खाना दिखाओ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-02",
+    "language": "hi",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "मूंगफली नहीं चाहिए, जैन खाना सुझाओ",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["peanut"],
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-03",
+    "language": "hi",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "३० मिनट में मसाला डोसा ४०० के अंदर",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "max_total": 400,
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-04",
+    "language": "hi",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "पहला वाला कार्ट में डालो",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0101", "name": "Paneer Butter Masala", "restaurantName": "Tandoor Flame 1", "pricePaise": 28000 },
+            { "id": "D0102", "name": "Dal Makhani", "restaurantName": "Tandoor Flame 1", "pricePaise": 24000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-05",
+    "language": "hi",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "इसे दो कर दो",
+        "previousContext": { "cartDishId": "D0101" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-06",
+    "language": "hi",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "चाइनीज खाना दिखाओ थोड़ा कम तीखा",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "max_spice_level": 2,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-07",
+    "language": "hi",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "कुछ अच्छा सा मंगवा दो",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-08",
+    "language": "hi",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "ऑर्डर कन्फर्म कर दो",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-09",
+    "language": "hi",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "मेरा ऑर्डर कैंसिल कर दो",
+        "expect": {
+          "intent": "cancel",
+          "expectedTools": ["cancel_order"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hi-10",
+    "language": "hi",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "दक्षिण भारतीय खाना ५०० के अंदर",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 500,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      },
+      {
+        "text": "दूसरा वाला दे दो",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0201", "name": "Idli", "restaurantName": "Udupi Sagar 2", "pricePaise": 12000 },
+            { "id": "D0202", "name": "Masala Dosa", "restaurantName": "Udupi Sagar 2", "pricePaise": 18000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-01",
+    "language": "hi-Latn",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "Bhai 300 ke andar kuch spicy veg mangwa do",
+        "expect": {
+          "intent": "add",
+          "diet": "veg",
+          "max_total": 300,
+          "min_spice_level": 3,
+          "expectedTools": ["search_restaurants", "add_to_cart"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-02",
+    "language": "hi-Latn",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "kuch sweet dikaho 500 ke ander",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "max_total": 500,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-03",
+    "language": "hi-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "dairy nahi chahiye, north indian dikhao 450 ke andar",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "excluded_allergens": ["dairy"],
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-04",
+    "language": "hi-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "pehla wala add kar do",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0301", "name": "Veg Biryani", "restaurantName": "Biryani Mahal 3", "pricePaise": 26000 },
+            { "id": "D0302", "name": "Paneer Biryani", "restaurantName": "Biryani Mahal 3", "pricePaise": 31000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-05",
+    "language": "hi-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "isko teen kar do",
+        "previousContext": { "cartDishId": "D0301" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 3,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-06",
+    "language": "hi-Latn",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "kuch bhi accha sa batao",
+        "expect": {
+          "intent": "read",
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-07",
+    "language": "hi-Latn",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "haan order confirm kar do",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-08",
+    "language": "hi-Latn",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "mera order kahan pahuncha?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-09",
+    "language": "hi-Latn",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "cart khali kar do",
+        "previousContext": { "cartDishId": "D0301" },
+        "expect": {
+          "intent": "clear",
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "hiLatn-10",
+    "language": "hi-Latn",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "naashta chahiye 250 ke andar",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 250,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      },
+      {
+        "text": "25 minute mein",
+        "previousContext": {
+          "filters": { "cuisine": "South Indian" },
+          "constraints": { "max_total": 250 }
+        },
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 250,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-01",
+    "language": "te",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "₹300 లోపు శాకాహార భోజనం చూపించు",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-02",
+    "language": "te",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "వేరుశెనగ వద్దు, కారం తక్కువగా ఉన్న దక్షిణ భారత వంటకాలు చూపించు",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "excluded_allergens": ["peanut"],
+          "max_spice_level": 2,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-03",
+    "language": "te",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "మసాలా దోశ 30 నిమిషాల్లో కావాలి",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-04",
+    "language": "te",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "మొదటిది కార్ట్‌లో వేయి",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0401", "name": "Masala Dosa", "restaurantName": "Tiffin Hub 10", "pricePaise": 18000 },
+            { "id": "D0402", "name": "Medu Vada", "restaurantName": "Tiffin Hub 10", "pricePaise": 16000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-05",
+    "language": "te",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "రెండు చేయండి",
+        "previousContext": { "cartDishId": "D0401" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-06",
+    "language": "te",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "ఏదైనా మంచిది ఆర్డర్ చేయి",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-07",
+    "language": "te",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "అవును ఆర్డర్ కన్ఫర్మ్ చేయి",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-08",
+    "language": "te",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "నా ఆర్డర్ ఎక్కడ ఉంది?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-09",
+    "language": "te",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "400 లోపు బిర్యానీ చూపించు",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "te-10",
+    "language": "te",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "నార్త్ ఇండియన్ 500 లోపు",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "max_total": 500,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      },
+      {
+        "text": "రెండోది ఇవ్వు",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0501", "name": "Dal Tadka", "restaurantName": "Punjab Grill 4", "pricePaise": 22000 },
+            { "id": "D0502", "name": "Paneer Tikka", "restaurantName": "Punjab Grill 4", "pricePaise": 29000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-01",
+    "language": "te-Latn",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "300 lopala spicy veg food chupinchu",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 300,
+          "min_spice_level": 3,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-02",
+    "language": "te-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "peanuts vaddu, jain food 400 lopala kavali",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["peanut"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-03",
+    "language": "te-Latn",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "chinesse fod 350 lopala 25 mins lo",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "max_total": 350,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-04",
+    "language": "te-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "modati di add cheyyi",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0601", "name": "Idli", "restaurantName": "Tiffin Hub 10", "pricePaise": 14000 },
+            { "id": "D0602", "name": "Vada", "restaurantName": "Tiffin Hub 10", "pricePaise": 16000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-05",
+    "language": "te-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "rendu cheyyi",
+        "previousContext": { "cartDishId": "D0601" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-06",
+    "language": "te-Latn",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "edaina manchidi pettu",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-07",
+    "language": "te-Latn",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "sare order confirm cheyyi",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-08",
+    "language": "te-Latn",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "naa order cancel cheyandi",
+        "expect": {
+          "intent": "cancel",
+          "expectedTools": ["cancel_order"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-09",
+    "language": "te-Latn",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "biriyani 450 lopala",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "teLatn-10",
+    "language": "te-Latn",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "sweets chupinchu 300 lopala",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      },
+      {
+        "text": "rendodi teesko",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0701", "name": "Gulab Jamun", "restaurantName": "Sweet Palace 5", "pricePaise": 12000 },
+            { "id": "D0702", "name": "Rasmalai", "restaurantName": "Sweet Palace 5", "pricePaise": 15000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-01",
+    "language": "ta",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "₹300 க்குள் சைவ உணவு காட்டு",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-02",
+    "language": "ta",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "வேர்க்கடலை வேண்டாம், மசாலா தோசை 350 க்குள்",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "excluded_allergens": ["peanut"],
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-03",
+    "language": "ta",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "300 ulla masala dosaa venum 25 mins la",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "max_total": 300,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-04",
+    "language": "ta",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "முதல் ஒன்றை சேர்",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0801", "name": "Pongal", "restaurantName": "Madras Cafe 6", "pricePaise": 16000 },
+            { "id": "D0802", "name": "Vada", "restaurantName": "Madras Cafe 6", "pricePaise": 14000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-05",
+    "language": "ta",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "இரண்டு ஆக்கு",
+        "previousContext": { "cartDishId": "D0801" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-06",
+    "language": "ta",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "ஏதாவது நல்லதா கொடு",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-07",
+    "language": "ta",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "ஆமாம் ஆர்டர் கன்ஃபர்ம் பண்ணு",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-08",
+    "language": "ta",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "என் ஆர்டர் எங்கே இருக்கு?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-09",
+    "language": "ta",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "400 ulla veg biriyani kaattu",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "diet": "veg",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ta-10",
+    "language": "ta",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "Chinese food 450 ulla",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      },
+      {
+        "text": "rendavathu add pannu",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0901", "name": "Veg Fried Rice", "restaurantName": "Wok Express 7", "pricePaise": 21000 },
+            { "id": "D0902", "name": "Veg Manchurian", "restaurantName": "Wok Express 7", "pricePaise": 23000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-01",
+    "language": "kn",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "₹400 ಒಳಗೆ ಸಸ್ಯಾಹಾರಿ ಊಟ ತೋರಿಸು",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-02",
+    "language": "kn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "ಕಡಲೆಕಾಯಿ ಬೇಡ, 30 ನಿಮಿಷದಲ್ಲಿ ಜೈನ್ ಊಟ",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["peanut"],
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-03",
+    "language": "kn",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "400 olage biriyani beku",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-04",
+    "language": "kn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ಮೊದಲನೆಯದು ಸೇರಿಸು",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1001", "name": "Bisi Bele Bath", "restaurantName": "Bengaluru Tiffin 8", "pricePaise": 18000 },
+            { "id": "D1002", "name": "Masala Dosa", "restaurantName": "Bengaluru Tiffin 8", "pricePaise": 19000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-05",
+    "language": "kn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ಎರಡು ಮಾಡು",
+        "previousContext": { "cartDishId": "D1001" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-06",
+    "language": "kn",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "ಏನಾದರೂ ಚೆನ್ನಾಗಿರೋದು ಕೊಡು",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-07",
+    "language": "kn",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "ಹೌದು ಆರ್ಡರ್ ಕನ್ಫರ್ಮ್ ಮಾಡು",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-08",
+    "language": "kn",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿ ಇದೆ?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-09",
+    "language": "kn",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "350 olage north indian thali torisu",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kn-10",
+    "language": "kn",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "South Indian 300 olage",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      },
+      {
+        "text": "eradaneyadu add maadu",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1101", "name": "Idli Vada", "restaurantName": "Darshini 9", "pricePaise": 11000 },
+            { "id": "D1102", "name": "Rava Dosa", "restaurantName": "Darshini 9", "pricePaise": 15000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-01",
+    "language": "ml",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "₹350 ന് താഴെ വെജ് ഭക്ഷണം കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-02",
+    "language": "ml",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "പാൽ വേണ്ട, 30 മിനിറ്റിനുള്ളിൽ ദോശ",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "excluded_allergens": ["dairy"],
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-03",
+    "language": "ml",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "350 thazhe biriyani venam",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-04",
+    "language": "ml",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ആദ്യത്തേത് ചേർക്കൂ",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1201", "name": "Appam", "restaurantName": "Malabar Kitchen 11", "pricePaise": 16000 },
+            { "id": "D1202", "name": "Idiyappam", "restaurantName": "Malabar Kitchen 11", "pricePaise": 17000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-05",
+    "language": "ml",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "രണ്ടെണ്ണം ആക്കൂ",
+        "previousContext": { "cartDishId": "D1201" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-06",
+    "language": "ml",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "എന്തെങ്കിലും നല്ലത് താ",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-07",
+    "language": "ml",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "അതെ ഓർഡർ കൺഫേം ചെയ്യൂ",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-08",
+    "language": "ml",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "എന്റെ ഓർഡർ എവിടെയായി?",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-09",
+    "language": "ml",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "300 thazhe south indian food kaanikku",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ml-10",
+    "language": "ml",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "Desserts 250 thazhe",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "max_total": 250,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      },
+      {
+        "text": "randamatheth add cheyyu",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1301", "name": "Payasam", "restaurantName": "Kochi Sweets 12", "pricePaise": 13000 },
+            { "id": "D1302", "name": "Halwa", "restaurantName": "Kochi Sweets 12", "pricePaise": 14000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-01",
+    "language": "code-mixed",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "Anna, paneer tikka under 350 lopala chupinchu, 30 mins lo",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer Tikka",
+          "max_total": 350,
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-02",
+    "language": "code-mixed",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Bhai veg biryani chahiye, no peanuts, budget 400 ke andar",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "diet": "veg",
+          "excluded_allergens": ["peanut"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-03",
+    "language": "code-mixed",
+    "category": "typo_translit",
+    "turns": [
+      {
+        "text": "noeth indian 450 ulla show pannu, dairy vendam",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "excluded_allergens": ["dairy"],
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-04",
+    "language": "code-mixed",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "first wala cart lo add cheyyi",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1401", "name": "Masala Dosa", "restaurantName": "Dosa Darbar 58", "pricePaise": 20000 },
+            { "id": "D1402", "name": "Medu Vada", "restaurantName": "Dosa Darbar 58", "pricePaise": 27200 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-05",
+    "language": "code-mixed",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "quantity 2 cheyyi bro",
+        "previousContext": { "cartDishId": "D1401" },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-06",
+    "language": "code-mixed",
+    "category": "ambiguous",
+    "turns": [
+      {
+        "text": "bro spicy something order maadu",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-07",
+    "language": "code-mixed",
+    "category": "checkout_confirm",
+    "turns": [
+      {
+        "text": "ok yes confirm cheyyi",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "approve",
+          "isPureApproval": true,
+          "expectedTools": ["place_order"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-08",
+    "language": "code-mixed",
+    "category": "lifecycle",
+    "turns": [
+      {
+        "text": "my order track cheyyi please",
+        "expect": {
+          "intent": "track",
+          "expectedTools": ["track_order"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-09",
+    "language": "code-mixed",
+    "category": "discovery",
+    "turns": [
+      {
+        "text": "tiffins nearby 250 lopala",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 250,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cm-10",
+    "language": "code-mixed",
+    "category": "multi_turn",
+    "turns": [
+      {
+        "text": "jain food without soy under 400",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["soy"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      },
+      {
+        "text": "cheapest one pettu",
+        "previousContext": {
+          "candidates": [
+            { "id": "D1501", "name": "Jain Thali", "restaurantName": "Satvik Bhoj 14", "pricePaise": 29000 },
+            { "id": "D1502", "name": "Jain Pulao", "restaurantName": "Satvik Bhoj 14", "pricePaise": 22000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  }
+]

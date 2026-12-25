@@ -57,3 +57,9 @@ Shared order writes publish a minimal event after commit. The single-process sim
 ## Phase 9 language boundary
 
 The turn handler passes the original message, latest eligible recommendation event and optional selection to interpret once. Its Zod-validated result holds the action, route, recognized filters, quantity, reference and confidence evidence. Intent classification establishes the maximum tool permissions. Direct routes and schema-constrained model calls share the same MCP commerce services. Exact approval checking remains independent. See [Phase 9](docs/PHASE_9.md).
+
+## Dialogue state and refresh boundaries
+
+The Phase 9.2 interpreter emits one Zod-validated frame. Discovery scope lives in the latest assistant recommendation event for the authenticated thread. Optional pending and servings fields keep older events readable. Typed answers refine the temporary scope. Explicit topic changes start a new scope. Ambiguous candidate selection keeps the candidates available. Cart, identity, profile and approval remain authoritative in commerce services. Only the current read or a short relevant exchange enters model fallback. See [Phase 9.2 measurements](docs/PHASE_9_2.md).
+
+The workspace synchronizes missing or invalidated resources. Each API client coalesces outstanding GETs. Cancellable detail requests own their signals. Delivery streams are limited to the latest receipt per order, up to three orders. A missing mutation response triggers reconciliation and never an automatic repeat.

@@ -5,7 +5,10 @@ export const candidateSchema=z.object({
  id:selectionSchema.shape.dishId,name:z.string(),restaurantId:z.string().regex(/^R\d{3}$/),restaurantName:z.string(),
  pricePaise:z.number().int().positive(),estimatedEtaMinutes:z.number().nonnegative()
 });
+export const pendingSlotSchema=z.enum(["budget","eta","servings"]);
 export const recommendationsSchema=z.object({
+ pending:pendingSlotSchema.optional(),
+ servings:z.number().int().min(1).max(20).optional(),
  source:selectionSchema.shape.source,items:z.array(candidateSchema).max(12),
  filters:z.object({query:z.string().optional(),cuisine:z.string().optional(),restaurant_id:z.string().optional(),sort:z.enum(["distance","price","rating"]).optional()}),
  constraints:z.record(z.unknown())
