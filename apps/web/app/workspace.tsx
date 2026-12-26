@@ -1,6 +1,6 @@
 import { Answer, Choices } from "./answer";
 import { Voice, Speak } from "./voice";
-import { follow, type Api } from "./api";
+import { follow, type Api, type Status } from "./api";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
@@ -41,7 +41,7 @@ import {
   type User,
 } from "./api";
 import { Brand, Mark, Prompts } from "./common";
-import { CartPanel, Menu, Orders, Settings } from "./panels";
+import { CartPanel, DeliveryTimeline, Menu, Orders, Settings } from "./panels";
 
 const tools: Record<string, string> = {
   search_restaurants: "Searching restaurants",
@@ -171,18 +171,46 @@ function Activity({ events, live }: { events: Event[]; live: boolean }) {
   );
 }
 function Delivery({ api, id }: { api: Api; id: string }) {
-  const [status, set] = useState("Checking delivery…");
+  const [snapshot, set] = useState<Status>();
+  const [connection, show] = useState<"live" | "retrying" | "paused">("live");
+  const [attempt, retry] = useState(0);
   useEffect(
     () =>
       follow(
         api,
         id,
-        (s) => set(s.status.replaceAll("_", " ").toLowerCase()),
-        () => set("Live updates paused. Open tracking to reconnect."),
+        (s) => {
+          set(s);
+          show("live");
+        },
+        () => show("paused"),
+        () => show("retrying"),
       ),
-    [api, id],
+    [api, id, attempt],
   );
-  return <p role="status">Delivery · {status}</p>;
+  return (
+    <section className="summary" aria-label="Order tracking">
+      <p role="status">
+        {snapshot
+          ? "Delivery · " + snapshot.status.replaceAll("_", " ").toLowerCase()
+          : "Checking delivery…"}
+        {connection === "retrying" && " · Reconnecting…"}
+        {connection === "paused" && " · Updates paused"}
+      </p>
+      {snapshot && <DeliveryTimeline order={snapshot} />}
+      {connection === "paused" && (
+        <button
+          className="minor"
+          onClick={() => {
+            show("retrying");
+            retry((n) => n + 1);
+          }}
+        >
+          Reconnect
+        </button>
+      )}
+    </section>
+  );
 }
 function Meal({ pick }: { pick: (s: string) => void }) {
   const h = Number(
@@ -309,7 +337,7 @@ function Message({
             </button>
           )}
         {receipt.success && track && (
-          <Delivery api={api} id={receipt.data.id} />
+          <Delivery key={receipt.data.id} api={api} id={receipt.data.id} />
         )}
         {preview.success && (
           <div className="summary">

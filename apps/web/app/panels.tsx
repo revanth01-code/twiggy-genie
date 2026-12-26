@@ -1,7 +1,9 @@
 import { follow } from "./api";
 import { useState, useEffect, type FormEvent } from "react";
 import {
+  Circle,
   CircleCheck,
+  CircleX,
   Clock3,
   RefreshCw,
   Search,
@@ -250,6 +252,39 @@ const stages = [
 ];
 const label = (value: string) => value.replaceAll("_", " ").toLowerCase();
 const active = (o: Order) => !["CANCELLED", "DELIVERED"].includes(o.status);
+export function DeliveryTimeline({
+  order: o,
+}: {
+  order: Pick<Order, "status" | "statusHistory">;
+}) {
+  const sequence =
+    o.status === "CANCELLED" ? o.statusHistory.map((h) => h.status) : stages;
+  return (
+    <ol className="timeline" aria-label="Delivery progress">
+      {sequence.map((s) => {
+        const stamp = o.statusHistory.find((h) => h.status === s);
+        const Icon = s === "CANCELLED" ? CircleX : stamp ? CircleCheck : Circle;
+        return (
+          <li
+            key={s}
+            aria-current={s === o.status ? "step" : undefined}
+            className={stamp ? "done" : ""}
+          >
+            <Icon size={18} aria-hidden="true" />
+            {label(s)}
+            {stamp && (
+              <small>
+                <time dateTime={stamp.transitionAt}>
+                  {new Date(stamp.transitionAt).toLocaleTimeString()}
+                </time>
+              </small>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 export function Orders({ api, id }: { api: Api; id?: string }) {
   const [items, set] = useState<Order[]>(),
     [err, error] = useState(""),
@@ -376,24 +411,7 @@ export function Orders({ api, id }: { api: Api; id?: string }) {
               <p>
                 <MapPin size={16} /> {o.deliveryAddressSnapshot}
               </p>
-              <ol className="timeline">
-                {(o.status === "CANCELLED"
-                  ? o.statusHistory.map((h) => h.status)
-                  : stages
-                ).map((s) => {
-                  const stamp = o.statusHistory.find((h) => h.status === s);
-                  return (
-                    <li key={s} className={stamp ? "done" : ""}>
-                      <CircleCheck size={18} />
-                      {label(s)}
-                      <small>
-                        {stamp &&
-                          new Date(stamp.transitionAt).toLocaleTimeString()}
-                      </small>
-                    </li>
-                  );
-                })}
-              </ol>
+              <DeliveryTimeline order={o} />
             </>
           )}
           <div className="row">

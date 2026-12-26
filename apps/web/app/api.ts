@@ -306,28 +306,89 @@ const statusFrame = z.object({
     statusHistory: true,
   }),
 });
-type Status = z.infer<typeof statusFrame>["data"];
+export type Status = z.infer<typeof statusFrame>["data"];
+type Listener = {
+  update: (s: Status) => void;
+  failed: () => void;
+  reconnecting?: () => void;
+};
+type Channel = {
+  listeners: Set<Listener>;
+  latest?: Status;
+  retrying: boolean;
+  stop: () => void;
+};
+// One stream per order on this authenticated client. Never share across sessions.
+const channels = new WeakMap<Api, Map<string, Channel>>();
 export function follow(
   api: Api,
   id: string,
-  update: (s: Status) => void,
-  failed: () => void,
+  update: Listener["update"],
+  failed: Listener["failed"],
+  reconnecting?: Listener["reconnecting"],
 ) {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout>;
-  async function connect(attempt: number) {
-    try {
-      await api.watch(id, controller.signal, update);
-    } catch {
-      if (controller.signal.aborted) return;
-      if (attempt >= 3) return failed();
-      timer = setTimeout(() => void connect(attempt + 1), 1000 * 2 ** attempt);
+  const orders = channels.get(api) ?? new Map<string, Channel>();
+  channels.set(api, orders);
+  const listener = { update, failed, reconnecting };
+  let channel = orders.get(id);
+  if (channel) {
+    channel.listeners.add(listener);
+    if (channel.latest) update(channel.latest);
+    if (channel.retrying) reconnecting?.();
+  } else {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const live: Channel = {
+      listeners: new Set([listener]),
+      retrying: false,
+      stop() {
+        clearTimeout(timer);
+        controller.abort();
+        if (orders.get(id) === live) orders.delete(id);
+      },
+    };
+    channel = live;
+    orders.set(id, live);
+    async function connect(attempt: number) {
+      try {
+        await api.watch(id, controller.signal, (s) => {
+          if (
+            controller.signal.aborted ||
+            (live.latest &&
+              s.statusHistory.length < live.latest.statusHistory.length)
+          )
+            return;
+          if (
+            !live.latest ||
+            s.statusHistory.length > live.latest.statusHistory.length
+          )
+            attempt = 0;
+          live.latest = s;
+          live.retrying = false;
+          for (const l of live.listeners) l.update(s);
+        });
+        // readStream only resolves on a terminal snapshot.
+      } catch {
+        if (controller.signal.aborted) return;
+        if (attempt >= 3) {
+          live.stop();
+          for (const l of live.listeners) l.failed();
+          return;
+        }
+        live.retrying = true;
+        for (const l of live.listeners) l.reconnecting?.();
+        timer = setTimeout(
+          () => void connect(attempt + 1),
+          1000 * 2 ** attempt,
+        );
+      }
     }
+    void connect(0);
   }
-  void connect(0);
+  const current = channel;
   return () => {
-    clearTimeout(timer);
-    controller.abort();
+    current.listeners.delete(listener);
+    if (!current.listeners.size) current.stop();
   };
 }
 
