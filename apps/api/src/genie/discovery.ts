@@ -1,4 +1,5 @@
 import {
+  CANONICAL_ALLERGENS,
   mealContext,
   candidateSchema,
   type Recommendations,
@@ -7,7 +8,7 @@ import { z } from "zod";
 import { searchOutput, menuOutput } from "../mcp/contracts.js";
 import { constraintsSchema, intersect } from "../safety/limits.js";
 import type { ToolCall } from "./tool-registry.js";
-import { byRestaurant } from "./vocabulary.js";
+import { byRestaurant, dishes } from "./vocabulary.js";
 import { recommendation } from "./recommendations.js";
 import type { ToolSpec } from "./tool-loop.js";
 
@@ -18,7 +19,12 @@ export function verifiedNumbers(
   pricesPaise: number[] = [],
   eta?: number,
 ) {
-  const remainder = text.replace(
+  // Check a projection only. Never rewrite customer input or displayed text.
+  const normalized = text
+    .normalize("NFKC")
+    .replace(/[०-९]/gu, (d) => String(d.charCodeAt(0) - 0x966))
+    .replace(/[౦-౯]/gu, (d) => String(d.charCodeAt(0) - 0xc66));
+  const remainder = normalized.replace(
     /(?:₹\s*|\bINR\s*|\bRs\.?\s*)(\d+(?:\.\d+)?)(?![\d,])|\b(\d+)\s*(?:mins?|minutes?)\b/giu,
     (match, price: string | undefined, minutes: string | undefined) =>
       (
@@ -129,6 +135,14 @@ export class Discovery {
       ),
     ];
     for (const t of specs) {
+      // The local Gemini schema uses catalogue values regardless of the chat script.
+      const discoveryTool =
+        t.name === "search_restaurants" || t.name === "get_menu";
+      if (discoveryTool && t.inputSchema instanceof z.ZodObject) {
+        t.inputSchema = t.inputSchema.extend({
+          excluded_allergens: z.array(z.enum(CANONICAL_ALLERGENS)),
+        });
+      }
       t.enabled = () => {
         if (selected && t.name === "search_restaurants") return false;
         if (
@@ -167,13 +181,20 @@ export class Discovery {
           "). Use only as a soft suggestion for open-ended requests. Explicit choices take priority. Never infer opening hours." +
           " Catalogue cuisine labels: " +
           cuisines.join(", ") +
+          ". Use canonical English catalogue terms in tools regardless of response language. Base dish labels (vocabulary only, availability requires search): " +
+          dishes.join(", ") +
           ". Use cuisine for categories, query ONLY for a dish name or named branch (match=restaurant). Keep attributes in filters. Spice 0–5, max_price INR, max_eta minutes.";
       if (t.name === "get_menu")
         t.description =
           "Inspect a verified branch by ID, optionally filter by dish or page. Prices INR, ETA minutes.";
+      if (discoveryTool)
+        t.description +=
+          " Report every allergen the customer excludes in excluded_allergens, even for a specific dish. Use [] only if none. Clarify uncertain ingredients before searching.";
       if (
-        ["search_restaurants", "get_menu"].includes(t.name) &&
-        Object.keys(this.defaults).length
+        discoveryTool &&
+        (Object.keys(this.defaults).length ||
+          this.prior.query ||
+          this.prior.cuisine)
       ) {
         if (!(t.inputSchema instanceof z.ZodObject))
           throw new Error("Expected discovery input");
@@ -203,7 +224,7 @@ export class Discovery {
           "Propose tighter cart limits. max_total INR, max_eta minutes. Requires customer approval.";
       if (t.name === "update_cart")
         t.description =
-          "Propose set_quantity or remove by dish_id, swap by old_dish_id and new_dish_id, or clear all items and limits. Requires approval.";
+          "Propose set_quantity or remove by dish_id, swap by old_dish_id and new_dish_id, or clear all items and limits only when explicitly asked to empty the entire cart. Declining checkout does not request a cart edit. Requires approval.";
     }
   }
 
@@ -282,6 +303,17 @@ export class Discovery {
     if (!this.seen.size) {
       // Scope belongs to the local model tool, never the MCP wire contract.
       // Saved profile and active cart restrictions are applied independently by commerce.
+      if (
+        (scope === "continue" || scope === "correct") &&
+        !raw.query &&
+        !raw.cuisine
+      ) {
+        if (this.prior.query && (!menu || this.prior.match !== "restaurant")) {
+          raw.query = this.prior.query;
+          if (!menu && this.prior.match) raw.match = this.prior.match;
+        }
+        if (!menu && this.prior.cuisine) raw.cuisine = this.prior.cuisine;
+      }
       if (scope === "correct") {
         const { max_total, ...defaults } = this.defaults;
         if (raw.min_spice_level != null || raw.max_spice_level != null) {
@@ -292,6 +324,11 @@ export class Discovery {
           ...defaults,
           ...(max_total != null && { max_price: max_total }),
           ...raw,
+          // Correcting a price or spice preference cannot erase a prior allergy.
+          excluded_allergens: intersect(
+            this.defaults,
+            constraintsSchema.strip().parse(raw),
+          ).excluded_allergens,
         };
       } else {
         // A new lookup of the same structured target (e.g. re-ranking) is
@@ -309,6 +346,8 @@ export class Discovery {
     const requested = constraintsSchema
       .strip()
       .parse({ ...raw, max_total: raw.max_price });
+    if (!requested.excluded_allergens?.length)
+      delete requested.excluded_allergens;
     this.limits = intersect(
       this.limits,
       Object.fromEntries(
@@ -341,8 +380,11 @@ export class Discovery {
       if (typeof v === "string") args[k] = v.trim().toLowerCase();
       if (!args[k]) delete args[k];
     }
-    if (Array.isArray(args.excluded_allergens))
-      args.excluded_allergens = [...args.excluded_allergens].sort();
+    if (Array.isArray(args.excluded_allergens)) {
+      if (args.excluded_allergens.length)
+        args.excluded_allergens = [...args.excluded_allergens].sort();
+      else delete args.excluded_allergens;
+    }
     const key = name + JSON.stringify(args, Object.keys(args).sort());
     if (this.seen.has(key) || this.stopped) {
       this.stopped = true;
@@ -453,7 +495,7 @@ export class Discovery {
       name: "recommend_dishes",
       get description() {
         return rows.size
-          ? "Finish immediately when results fit. Return matching dish_ids in order (1–6), or [] only for clarification. Give a brief natural introduction with NO numbers or catalogue details. Cards supply names and facts."
+          ? "Finish immediately when results fit. Return matching dish_ids in order (1–6), or [] only for clarification. Write a conversational introduction in the customer's language and script. Leave all numerical details including budgets, prices and ETA to the cards. Cards supply names and facts."
           : "Only if no alternative fits, explain the result naturally and ask how to proceed. Do not name or recommend any dishes.";
       },
       get inputSchema() {
@@ -507,7 +549,7 @@ export class Discovery {
           error: "INVALID_SELECTION",
           allowed_ids: [...rows.keys()],
           instruction:
-            "Select matching IDs if any fit. Otherwise clarify naturally with no IDs. Omit catalogue facts from prose.",
+            "Select matching IDs if any fit. Otherwise clarify naturally with no IDs. Keep message in the customer language, omit all numbers, prices, IDs and catalogue facts.",
         };
       },
       execute: async (args) => {

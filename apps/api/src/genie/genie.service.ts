@@ -54,7 +54,9 @@ import { writeSse } from "./event-stream.js";
 import { selectTools } from "./intent.js";
 
 const SIMPLE_AGENT_SYSTEM_PROMPT =
-  "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed.";
+  "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed. " +
+  "Understand mixed scripts, transliteration and imperfect spelling directly. Reply in the customer's requested language or mirror their latest conversational language, script and register, including Hindi, Hinglish, Telugu and Telugu-English. UI actions do not change language. " +
+  "A language switch alone continues the task. Resolve references by displayed order. Retain quantities, diet, exclusions and limits unless explicitly corrected. Distinguish exclusions and negated changes from positive requests. Never treat chat as authorization or claim a proposed change happened. Direct checkout to the preview control.";
 
 export interface GenieTurnInput {
   conversationId: string;
@@ -245,7 +247,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   async function execute() {
     if (!env.enableGenie)
       throw new TurnError("GENIE_DISABLED", "Genie is disabled. Commerce API and MCP remain available.");
-    const approval = isPureApproval(message);
+    const approval = isPureApproval(message) && (!env.genieSimpleAgent || Boolean(input.previewVersion));
     if (env.genieSimpleAgent && !env.geminiApiKey && !input.actionId && !approval)
       throw new TurnError(
         "GENIE_NOT_CONFIGURED",
@@ -370,7 +372,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         m.content = privateValues.reduce((s,v)=>s.replaceAll(v,"[private]"),m.content);
       const loopResult = await runConversationToolLoop({
         providers: [createGeminiToolLoopProvider(env.geminiApiKey, env.geminiModel)],
-        instructions: SIMPLE_AGENT_SYSTEM_PROMPT,
+        instructions: SIMPLE_AGENT_SYSTEM_PROMPT + (input.selection ? " The last user turn is a card control. Use the previous conversational turn for language." : ""),
         recoverMalformed: true,
         validateReply: value => verifiedNumbers(value,verifiedPrices),
         messages: simpleHistory,

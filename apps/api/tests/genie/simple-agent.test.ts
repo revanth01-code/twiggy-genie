@@ -144,7 +144,9 @@ describe("GENIE_SIMPLE_AGENT (direct Gemini conversational path)", () => {
 
     const body = JSON.parse(String(init.body));
     expect(body.systemInstruction.parts[0].text).toBe(
-      "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed.",
+      "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed. " +
+        "Understand mixed scripts, transliteration and imperfect spelling directly. Reply in the customer's requested language or mirror their latest conversational language, script and register, including Hindi, Hinglish, Telugu and Telugu-English. UI actions do not change language. " +
+        "A language switch alone continues the task. Resolve references by displayed order. Retain quantities, diet, exclusions and limits unless explicitly corrected. Distinguish exclusions and negated changes from positive requests. Never treat chat as authorization or claim a proposed change happened. Direct checkout to the preview control.",
     );
     const toolNames = body.tools[0].functionDeclarations.map((t: { name: string }) => t.name);
     expect(toolNames).toContain("search_restaurants");
@@ -196,6 +198,10 @@ describe("GENIE_SIMPLE_AGENT (direct Gemini conversational path)", () => {
   it("preserves deterministic checkout approval without calling LLM on pure approval", async () => {
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const previewVersion = "00000000-0000-4000-8000-000000000002";
+    mocks.findFirstOrThrow.mockResolvedValueOnce({
+      messages: [], pendingApprovalStage: "NORMAL", pendingOrderSnapshot: { previewVersion },
+    });
     mocks.handlePendingApproval.mockResolvedValue({
       kind: "placed",
       order: { id: "00000000-0000-0000-0000-000000000001", status: "PLACED" },
@@ -206,6 +212,7 @@ describe("GENIE_SIMPLE_AGENT (direct Gemini conversational path)", () => {
       conversationId: "conv-1",
       clientMessageId: "cm-3",
       message: "confirm",
+      previewVersion,
       bearerToken: "tok",
       response: res,
       abortSignal: new AbortController().signal,

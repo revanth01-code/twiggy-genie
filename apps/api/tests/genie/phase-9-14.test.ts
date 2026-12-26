@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { z } from "zod";
 import { runGenieTurn } from "../../src/genie/genie.service.js";
 import { MUTATING_TOOLS } from "../../src/genie/tool-loop.js";
-import { Discovery } from "../../src/genie/discovery.js";
+import { Discovery, verifiedNumbers } from "../../src/genie/discovery.js";
 
 const state = vi.hoisted(() => ({
   call: vi.fn(),
@@ -291,6 +291,8 @@ function step(parts: unknown[]) {
   );
 }
 function tool(name: string, args: object) {
+  if (name === "search_restaurants" || name === "get_menu")
+    args = { excluded_allergens: [], ...args };
   step([{ functionCall: { name, args }, thoughtSignature: "opaque" }]);
 }
 let history: { role: string; content: string; structuredEvents: unknown }[] =
@@ -298,10 +300,11 @@ let history: { role: string; content: string; structuredEvents: unknown }[] =
 async function turn(
   actionId?: string,
   selection?: { dishId: string; source: string },
+  message = "test Private Road",
 ) {
   history.unshift({
     role: "USER",
-    content: "test Private Road",
+    content: message,
     structuredEvents: [],
   });
   state.find.mockResolvedValue({
@@ -315,7 +318,7 @@ async function turn(
     response,
     conversationId: "conversation",
     clientMessageId: "turn",
-    message: "test Private Road",
+    message,
     actionId,
     selection,
     bearerToken: "",
@@ -968,4 +971,135 @@ it("reports uncertain persistence without replaying the model or commerce", asyn
   });
   expect(state.call).not.toHaveBeenCalled();
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+// Exercise the real Gemini wire adapter and the local MCP boundary with controlled
+// function calls. Semantic understanding is checked separately with live inference.
+it.each([
+  "Show dosa under 350, no peanuts",
+  "wan dosa 350 max no peenuts",
+  "३५० तक डोसा दिखाओ, मूंगफली नहीं",
+  "dosa dikhao 350 tak peanuts nahi",
+  "౩౫౦ లోపు దోస కావాలి, వేరుశెనగ వద్దు",
+  "dosa kavali 350 lopu peanuts vaddu",
+])("keeps Unicode and equivalent canonical filters for %s", async (message) => {
+  state.call.mockResolvedValue(
+    success({
+      items: [],
+      page: 1,
+      limit: 3,
+      total: 0,
+      estimatedLocationUsed: true,
+      emptyReason: "NO_ELIGIBLE_DISH",
+    }),
+  );
+  tool("search_restaurants", {
+    query: "Dosa",
+    diet: "veg",
+    max_price: 350,
+    excluded_allergens: ["peanut"],
+  });
+  tool("recommend_dishes", { message: "ఇంకేమైనా కావాలా?" });
+  const r = await turn(undefined, undefined, message);
+  expect(r.content).toBe("ఇంకేమైనా కావాలా?");
+  const body = String(fetchMock.mock.calls[0]?.[1].body);
+  expect(body).toContain(message);
+  expect(body).toContain('"required":["excluded_allergens"]');
+  expect(state.call.mock.calls[0]?.[1]).toMatchObject({
+    query: "dosa",
+    diet: "veg",
+    max_price: 350,
+    excluded_allergens: ["peanut"],
+  });
+});
+
+it("retains a verified target and unions exclusions on a language-switch correction", async () => {
+  tool("get_menu", {
+    restaurant_id: restaurant.id,
+    query: "dosa",
+    max_price: 350,
+    diet: "veg",
+    excluded_allergens: ["peanut"],
+  });
+  tool("recommend_dishes", { dish_ids: [dish.id], message: "ये देखिए" });
+  await turn(undefined, undefined, "डोसा दिखाओ");
+  tool("get_menu", {
+    restaurant_id: restaurant.id,
+    scope: "correct",
+    max_price: 300,
+    excluded_allergens: ["soy"],
+  });
+  tool("recommend_dishes", { dish_ids: [dish.id], message: "ఇవి చూడండి" });
+  const r = await turn(
+    undefined,
+    undefined,
+    "budget 300 ki tagginchu, soy kuda vaddu",
+  );
+  expect(state.call.mock.calls[1]?.[1]).toMatchObject({
+    query: "dosa",
+    diet: "veg",
+    max_price: 300,
+    excluded_allergens: ["peanut", "soy"],
+  });
+  expect(r.event("recommendations")?.items).toMatchObject([{ id: dish.id }]);
+});
+
+it.each([
+  "yes",
+  "हाँ लेकिन ऑर्डर मत करो",
+  "ఆర్డర్ చేయకు",
+  "sare order confirm cheyyi",
+])("does not use unbound chat as checkout approval: %s", async (message) => {
+  step([{ text: "Review?" }]);
+  await turn(undefined, undefined, message);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(state.call).not.toHaveBeenCalled();
+});
+it("checks localized prices against verified records", () => {
+  expect(verifiedNumbers("₹९९९", [27200])).toBe(false);
+  expect(verifiedNumbers("₹౨౭౨", [27200])).toBe(true);
+});
+
+it("recovers missing exclusion fields before dispatching discovery", async () => {
+  step([
+    {
+      functionCall: {
+        name: "get_menu",
+        args: { restaurant_id: restaurant.id },
+      },
+    },
+  ]);
+  tool("get_menu", {
+    restaurant_id: restaurant.id,
+    excluded_allergens: ["peanut"],
+  });
+  tool("recommend_dishes", { dish_ids: [dish.id], message: "ఇవి చూడండి" });
+  await turn(undefined, undefined, "వేరుశెనగ వద్దు");
+  expect(state.call).toHaveBeenCalledTimes(1);
+  expect(state.call.mock.calls[0]?.[1]).toMatchObject({
+    excluded_allergens: ["peanut"],
+  });
+});
+
+it("keeps proposal quantity and constraints across a change of script without granting approval", async () => {
+  state.call
+    .mockResolvedValueOnce(success(menu))
+    .mockResolvedValueOnce(
+      success({ cart: { ...cart, items: [], totalPaise: 0 } }),
+    );
+  tool("get_menu", {
+    restaurant_id: restaurant.id,
+    excluded_allergens: ["peanut"],
+    max_price: 600,
+  });
+  tool("add_to_cart", { dish_id: dish.id, quantity: 2 });
+  const r = await turn(undefined, undefined, "दो डोसे, मूंगफली नहीं");
+  expect(r.event("action_proposed")?.name).toBe("add_to_cart");
+  step([{ text: "సరే" }]);
+  await turn(undefined, undefined, "ఇంకా ఆర్డర్ చేయకు");
+  const wire = String(fetchMock.mock.calls.at(-1)?.[1].body);
+  expect(wire).toContain('quantity\\":2');
+  expect(wire).toContain('max_total\\":600');
+  expect(wire).toContain("peanut");
+  expect(state.call.mock.calls.map((c) => c[0])).not.toContain("add_to_cart");
 });

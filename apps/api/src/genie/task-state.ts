@@ -24,6 +24,7 @@ export function taskState(
   let cards: z.infer<typeof recommendationsSchema> | undefined;
   let selected: z.infer<typeof line>[] | undefined;
   let pending: unknown;
+  let proposalLimits: typeof limits | undefined;
   let found = false;
   for (const [index, m] of messages.slice(1, 9).entries()) {
     if (m.role !== "ASSISTANT") continue;
@@ -40,9 +41,13 @@ export function taskState(
         change.success &&
         change.data.name &&
         change.data.expiresAt > Date.now()
-      )
+      ) {
         pending = { change: change.data.name, ...change.data.args };
-      else if (preview)
+        const saved = constraintsSchema.safeParse(
+          get("action_proposed")?.limits,
+        );
+        if (saved.success) proposalLimits = saved.data;
+      } else if (preview)
         pending = get("high_value_confirmation_required")
           ? "additional approval"
           : "checkout";
@@ -85,5 +90,5 @@ export function taskState(
       found = true;
     }
   }
-  return { cards, limits, selected, pending };
+  return { cards, limits: proposalLimits ?? limits, selected, pending };
 }
