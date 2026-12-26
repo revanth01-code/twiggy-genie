@@ -17,3 +17,14 @@ Thumbs.db
 .neon
 1797832421911-twiggy_genie_v1/
 1797832421911-twiggy_genie_v1.zip
+# Local engineering evidence and experimental scripts
+/docs/PHASE_*.md
+/docs/PHASE_*_SMOKE.json
+/docs/MCP_SPIKE.md
+/docs/GENIE_AGENT.md
+/apps/api/scripts/poc-mastra/
+/apps/api/scripts/eval/results-9-*.json
+/apps/api/scripts/audit-9-12-conversations.ts
+/apps/api/scripts/benchmark-9-*.ts
+/apps/api/scripts/test-phase97-acceptance.ts
+/apps/api/scripts/test-phase98-acceptance.ts

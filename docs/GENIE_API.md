@@ -52,7 +52,7 @@ This endpoint validates the exact pending preview. The subsequent chat message m
 
 ## Recovery and retries
 
-Reuse the original clientMessageId when retrying a disconnected request. A completed duplicate replays assistant text without executing tools again. For full state, retrieve the conversation and inspect the assistant message's structuredEvents. Pending stage and expiry are public. Confirmation IDs, challenge IDs, private snapshots and hashes are excluded.
+Reuse the original clientMessageId when retrying a disconnected request. If no exact persisted reply exists, including older unlinked history, TURN_UNRESOLVED requires a state refresh. Never retry a write under a new key automatically. A completed duplicate replays assistant text without executing tools again. For full state, retrieve the conversation and inspect the assistant message's structuredEvents. Pending stage and expiry are public. Confirmation IDs, challenge IDs, private snapshots and hashes are excluded.
 
 A concurrent turn can return a CONCURRENT_TURN event. Check the SSE error event even on HTTP 200. Only order_placed is authoritative for a successful checkout. Each new approval, including a second high-value approval, needs a distinct clientMessageId. A non-approval message retires any pending preview.
 

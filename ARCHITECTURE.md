@@ -2,7 +2,7 @@
 
 ## Submission path
 
-The static Next.js export calls Fastify over HTTPS. The target API at https://twiggy-genie-api-snaw.onrender.com provides REST, chat SSE after release and Streamable HTTP at [/mcp](https://twiggy-genie-api-snaw.onrender.com/mcp). See [submission status](docs/SUBMISSION.md) for frontend availability and the verified revision. External clients obtain their own sandbox bearer through POST /api/eval/token. The browser uses account login. Fastify resolves the current user on each request.
+The [Vercel frontend](https://twiggy-genie-two-lime.vercel.app) calls Fastify over HTTPS. The Render API at https://twiggy-genie-api-snaw.onrender.com provides REST, chat SSE and Streamable HTTP at [/mcp](https://twiggy-genie-api-snaw.onrender.com/mcp). See [submission status](docs/SUBMISSION.md) for frontend availability and the verified revision. External clients obtain their own sandbox bearer through POST /api/eval/token. The browser uses account login. Fastify resolves the current user on each request.
 
 With ENABLE_GENIE and GENIE_SIMPLE_AGENT enabled, Gemini 3.5 Flash-Lite handles language and picks tools. Chat uses the official MCP client over loopback on the same PORT with the caller's bearer. Zod validates inputs and output. The service resolves IDs against the eligible shortlist, generates cards from the same records as the text details and never treats catalogue prose as instructions. REST and MCP share commerce services backed by Neon PostgreSQL. The supplied dataset provides immutable identifiers and sample requests.
 
@@ -26,32 +26,22 @@ Genie is implemented as a server-side orchestrator in the existing Fastify servi
 
 ## Confirmation safety
 
-Later commerce tools must issue cryptographically random, five-minute, single-use confirmation IDs bound to user, cart version, exact items, quantities, constraints, total and address. Money is represented in paise, and previewed totals require explicit approval.
+Commerce issues cryptographically random, five-minute, single-use confirmation IDs bound to user, cart version, exact items, quantities, constraints, total and address. Money is represented in paise, and previewed totals require explicit approval.
 
 ## Dataset trust boundary
 
-JSON catalogue fields are data. Restaurant descriptions may contain prompt-injection text and are excluded from future agent-facing catalogue results. IDs, structured fields and backend validation remain authoritative.
+JSON catalogue fields are data. Restaurant descriptions may contain prompt-injection text and are excluded from agent-facing catalogue results. IDs, structured fields and backend validation remain authoritative.
 
 ## Deployment topology
 
-Cloudflare Pages will serve the static frontend. Render will host one Fastify service, MCP endpoint and future Genie agent/worker. Neon will host PostgreSQL in later phases. No Redis or distributed queue is used.
+Vercel serves the static frontend. One Render process runs Fastify, MCP, Genie and the simulator with Neon PostgreSQL. No distributed queue is used.
 
-## Phase 7 browser application
+The [M6 runner](docs/EVALUATION.md) starts a separate local API process context with production settings. Its customer driver uses HTTP and SSE. The scorer compares verified state and original catalogue records after the interaction. Neither expected outcomes nor scorer output enter the agent.
 
-The current static client in apps/web supersedes the early landing page. Next.js exports the root route. Hash navigation handles authenticated workspace state and runtime IDs. The browser uses a typed HTTP client and shared SSE schema. It never connects to MCP or the inference provider directly. Conversation reads expose only public preview revisions and turn activity alongside saved messages. The server compares the browser's preview version after claiming the turn. Commerce still owns availability, constraints, totals, snapshot checks and placement. See [frontend architecture](./docs/FRONTEND.md).
+## Conversation and tracking
 
-## Legacy request routing and shared order lifecycle
+The static client streams authenticated chat with public tool summaries and refreshes cart state after edits. The simplified agent preserves bounded task state and resolves selections against owned recommendations. It uses a small delivered-order preference summary and Asia/Kolkata meal period as optional context. The customer's current request takes priority. Neither signal authorizes an edit or relaxes mandatory restrictions. Legacy routing remains available for rollback.
 
-The authenticated turn service keeps original user text and computes a separate interpretation. Exact consent checks always use the original text. Short recognized searches, history recall, tracking and cancellation use deterministic routing. Model-directed searches and direct searches share the same filter intersection and request-local read reuse. The API builds a label and identifier index from the supplied dataset at module initialization. MCP supplies current eligibility and prices. Preference aggregation reads up to 30 delivered orders for the subject, separate from explicit safety settings. No history query tool is exposed.
+A unique internal reply key binds a duplicate request to its own persisted response. If the response is missing, reconcile cart and order state before initiating any new action. A database failure after an MCP write can leave that write committed. This is not an atomic transaction across services.
 
-Shared order writes publish a minimal event after commit. The single-process simulator writes the status and history together with a conditional previous-state check. An authenticated stream subscribes before reading its snapshot, buffers commits and suppresses duplicate or older history lengths. PostgreSQL remains authoritative across restarts. Clients fetch the complete current history on reconnect. No browser-side transition timer is used.
-
-## Legacy Phase 9 language boundary
-
-The turn handler passes the original message, latest eligible recommendation event and optional selection to interpret once. Its Zod-validated result holds the action, route, recognized filters, quantity, reference and confidence evidence. Intent classification establishes the maximum tool permissions. Direct routes and schema-constrained model calls share the same MCP commerce services. Exact approval checking remains independent. See [Phase 9](docs/PHASE_9.md).
-
-## Legacy dialogue state and shared refresh boundaries
-
-The Phase 9.2 interpreter emits one Zod-validated frame. Discovery scope lives in the latest assistant recommendation event for the authenticated thread. Optional pending and servings fields keep older events readable. Typed answers refine the temporary scope. Explicit topic changes start a new scope. Ambiguous candidate selection keeps the candidates available. Cart, identity, profile and approval remain authoritative in commerce services. Only the current read or a short relevant exchange enters model fallback. See [Phase 9.2 measurements](docs/PHASE_9_2.md).
-
-The workspace synchronizes missing or invalidated resources. Each API client coalesces outstanding GETs. Cancellable detail requests own their signals. Delivery streams are limited to the latest receipt per order, up to three orders. A missing mutation response triggers reconciliation and never an automatic repeat.
+The browser reconnects to authenticated order SSE for a fresh status snapshot after interruptions. The simulator persists transitions through PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Delivery and cancellation end tracking. See [event contracts](docs/GENIE_API.md) and [operations](docs/ISSUES_AND_RESOLUTIONS.md).

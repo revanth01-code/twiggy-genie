@@ -32,7 +32,7 @@ NODE_ENV=production
 DATABASE_URL=<pooled Neon application URL with sslmode=verify-full>
 DIRECT_DATABASE_URL=<direct Neon migration URL with sslmode=verify-full>
 JWT_SECRET=<long random secret>
-FRONTEND_URL=<deployed frontend URL>
+FRONTEND_URL=https://twiggy-genie-two-lime.vercel.app
 ENABLE_EVAL_TOKEN=true
 CONFIRMATION_TTL_SECONDS=300
 HIGH_VALUE_THRESHOLD_PAISE=200000
@@ -87,10 +87,10 @@ Configure infrastructure health checks on `/api/health` only. Do not continuousl
 
 ## Public MCP smoke test
 
-After a public URL is supplied:
+Use the deployed Render origin for the simulated order check.
 
 ```powershell
-pnpm smoke:mcp https://your-service.onrender.com
+pnpm smoke:mcp https://twiggy-genie-api-snaw.onrender.com
 ```
 
 The script does not print bearer tokens. It:
@@ -104,7 +104,7 @@ The script does not print bearer tokens. It:
 
 The result reports `coldStartLatencyMs` separately from the later health request latency. The readiness deadline also bounds each individual health request.
 
-No public URL is assumed to be deployed by this repository.
+After release approval, check auto-deploy settings before pushing. Deploy the approved SHA on Render first. Check health, readiness and the SDK smoke, then publish the same revision to Vercel. Verify the public integrations page, sign-in, streaming, preview approval and terminal tracking. If verification fails, restore the previous known-good deployments on both hosts. No database change is needed for this candidate.
 
 ## MCP Inspector
 
@@ -113,12 +113,12 @@ Create an evaluation token in PowerShell, then pass it as `Authorization: Bearer
 ```powershell
 $response = Invoke-RestMethod `
   -Method Post `
-  -Uri "https://your-service.onrender.com/api/eval/token" `
+  -Uri "https://twiggy-genie-api-snaw.onrender.com/api/eval/token" `
   -ContentType "application/json" `
   -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":300}'
 ```
 
-Use `http://localhost:4000/mcp` locally or `https://your-service.onrender.com/mcp` publicly.
+Use `http://localhost:4000/mcp` locally or `https://twiggy-genie-api-snaw.onrender.com/mcp` publicly.
 
 ## Cold starts and restart recovery
 
@@ -128,23 +128,21 @@ The simulator recovers unfinished orders after startup. It schedules persisted `
 
 Set `MCP_DIAGNOSTICS=true` temporarily when diagnosing MCP or simulator latency. It emits correlated request IDs, operation names, safe error types and elapsed times without recording request bodies, tokens or user identifiers.
 
-## Cloudflare Pages
+## Vercel frontend
 
-For the fastest path, use [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) after approval. In Workers & Pages, choose Create application, Get started under Pages, then Drag and drop your files. Upload the static export with index.html at the archive root. A direct-upload project cannot switch to Git integration later. For a Git-connected build instead, use the settings below.
+The [live static export](https://twiggy-genie-two-lime.vercel.app) uses the existing [Render API](https://twiggy-genie-api-snaw.onrender.com). Keep FRONTEND_URL=https://twiggy-genie-two-lime.vercel.app on Render. Check the linked branch and service settings before any approved release.
 
-On the existing Render service, check the linked repository and branch, turn off automatic deployments before pushing and use the [Save only](https://render.com/docs/configure-environment-variables) option for environment edits. Do not create a second service. After release approval and Pages upload, set FRONTEND_URL to the actual HTTPS origin, save and manually deploy the approved revision. Do not assume that editing render.yaml updates an existing service. The previous hosted version had no chat route.
-
-- Repository root as working directory, Node 24.24.0 and pnpm 10.30.0.
-- Build with `pnpm install --frozen-lockfile && pnpm --filter @twiggy/shared build && pnpm build:web`.
+- Framework preset Other, repository root as working directory, Node 24.x and pnpm 10.30.0.
+- Install with `pnpm install --frozen-lockfile`. Build with `pnpm --filter @twiggy/shared build && pnpm build:web`.
 - Publish `apps/web/out`. No server functions, dynamic redirects or Next.js runtime are needed.
-- Set `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-snaw.onrender.com` in the Pages build environment. Rebuild after changing it. Do not place server credentials on Pages.
+- Set `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-snaw.onrender.com` in the Vercel build environment. Rebuild after changing it. Do not place server credentials on Vercel.
 - Configure the API FRONTEND_URL with the exact deployed HTTPS origin, without a path or trailing slash. Enable Genie and its existing provider configuration only on the backend.
 - Verify health, readiness, authenticated chat, CORS, history and checkout on the deployed pair before release. See [frontend guide](./FRONTEND.md) for local checks.
 
-## Phase 8 streaming requirements
+## Streaming requirements
 
 Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. No new secrets, services or paid upgrades are required.
 
-## Phase 9 catalogue packaging
+## Catalogue packaging
 
 Keep dataset/dishes.json and dataset/restaurants.json at the repository root when starting the API from source or apps/api/dist. The immutable catalogue index loads on process startup and must match the seeded catalogue. A deployment that copies dist alone will lack these files. The existing root-based build and start commands need no new environment settings.

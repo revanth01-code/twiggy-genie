@@ -2,7 +2,7 @@
 
 ## Local startup
 
-Use Node 24.24.0 and pnpm 10.30.0 in the repository root. Keep the existing root .env for the API. Do not copy secrets into apps/web. The API needs its existing Neon, JWT and Groq configuration. No reseed or reset is required.
+Use Node 24.24.0 and pnpm 10.30.0 in the repository root. Keep the existing root .env for the API. Do not copy secrets into apps/web. The API needs its existing Neon, JWT and Gemini configuration. No reseed or reset is required.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -26,7 +26,7 @@ Visit [localhost](http://localhost:3000). For development use `pnpm dev:web` in 
 
 ## Routes and design
 
-The Next.js App Router exports one HTML entry point. The browser handles fragments, including deep links to UUIDs, without a redirect rule or runtime Next.js server.
+The Next.js App Router exports the main workspace and the separate public `/integrations/` guide. The browser handles fragments, including deep links to UUIDs, without a redirect rule or runtime Next.js server.
 
 | URL fragment | Screen |
 | --- | --- |
@@ -64,17 +64,16 @@ With both local services running, use a third terminal. The Playwright tests use
 
 ```powershell
 pnpm --filter @twiggy/web test
-$env:LIVE_GROQ = "true"
 pnpm --filter @twiggy/web test:browser
 ```
 
 The acceptance screenshots show [desktop](./screenshots/landing-1440.png), [1024px](./screenshots/landing-1024.png), [768px](./screenshots/landing-768.png), [mobile](./screenshots/landing-375.png), [new chat](./screenshots/chat.png), [preview](./screenshots/preview.png), [mobile conversation](./screenshots/chat-mobile.png), [cart drawer](./screenshots/cart-mobile.png) and [tracking](./screenshots/tracking.png).
 
-The browser suite creates fresh test accounts with randomized credentials and persists simulated orders on the configured database. It never enables billing. Omit LIVE_GROQ for deterministic checks without live inference. Controlled browser fixtures cover provider errors and lost response data. Screenshots are written to docs/screenshots. Run Prisma-generating checks sequentially.
+The browser suite creates fresh test accounts with randomized credentials and persists simulated orders on the configured database. Leave LIVE_GENIE and LIVE_GROQ unset to skip the paid chat scenario. Controlled browser fixtures cover provider errors and lost response data. Screenshots are written to docs/screenshots. Run Prisma-generating checks sequentially.
 
 ## Hosting and limitations
 
-Use the Cloudflare Pages settings in [DEPLOYMENT.md](./DEPLOYMENT.md). The public Render service lacks the latest Genie changes. The local tests establish no public deployment result. Orders are simulated. Preview and history use the saved street address. ETA can still be approximate. The earlier isolated evaluation-token 500 remains unattributed.
+Use the Vercel settings in [DEPLOYMENT.md](./DEPLOYMENT.md). Local tests do not establish hosted revision parity. Orders are simulated. Preview and history use the saved street address. ETA is approximate.
 
 ## Chat controls
 

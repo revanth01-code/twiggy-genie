@@ -6,8 +6,11 @@ Twiggy Genie is an AI-powered food delivery prototype for six Indian cities. The
 
 - [Public API](https://twiggy-genie-api-snaw.onrender.com/api/health) and [database readiness](https://twiggy-genie-api-snaw.onrender.com/api/ready)
 - Streamable HTTP at `https://twiggy-genie-api-snaw.onrender.com/mcp`
-- Frontend publication pending. Use [local web](http://localhost:3000) with the matching local API until release. The public API currently serves an earlier MCP build without chat.
-- [Compliance and live results](docs/SUBMISSION.md) · [Deployment](docs/DEPLOYMENT.md) · [Architecture](ARCHITECTURE.md)
+- [Live Genie frontend](https://twiggy-genie-two-lime.vercel.app) on Vercel connects to [Render](https://twiggy-genie-api-snaw.onrender.com).
+
+The endpoints above serve an earlier deployment. This candidate has not been published.
+
+[Compliance and live results](docs/SUBMISSION.md) · [Deployment](docs/DEPLOYMENT.md) · [Architecture](ARCHITECTURE.md)
 
 ### Evaluation identity and MCP
 
@@ -110,15 +113,21 @@ The canonical dataset is in `dataset/`. Run `pnpm dataset:audit`. The catalogue 
 
 ## Genie and evaluation
 
-Authenticated chat streams responses and tool events over SSE. Gemini can select verified dishes and propose changes. Approval buttons, price and constraint checks, cart versions and final placement are controlled by the backend. See [the submission evaluation](docs/SUBMISSION.md) for scoring, costs and limitations. With the API running, execute the original 25 scenarios from the repository root. This consumes live provider quota.
+Fastify serves REST, authenticated chat SSE and the official MCP transport over shared PostgreSQL commerce services. Gemini chooses tools and verified catalogue IDs. The browser displays matching cards, tool progress, a live cart and five-stage order tracking. Server-side checks bind approved edits and checkout to the current customer and preview. External clients must obtain consent before placement.
+
+The local candidate adds reconnecting chat tracking, optional preferences from up to 30 delivered orders, Asia/Kolkata meal context and a public `/integrations/` guide. Current requests override inferred preferences. Safety rules always apply.
+
+**16/25 tasks passed (64%)**. The scorer detected **0 constraint violations**. Mean per task was **2.44 MCP calls** and **10.034 seconds** end to end. Estimated inference cost was **US$0.0321032 total**. The [25 live original tasks](docs/EVALUATION.md) on `a32fd6d` used 75 Gemini requests and produced three approved simulated orders. The earlier hosted MCP simulation passed 15/15 categories. It tested backend controls separately.
+
+After setup, use a unique run name and an unused port for a paid reproduction. The runner starts its own API.
 
 ```powershell
-pnpm exec tsx apps/api/scripts/eval-submission.ts http://127.0.0.1:4000
+$env:PORT='4356'
+$env:NODE_ENV='production'
+node --env-file=.env --import tsx apps/api/scripts/eval-m6.ts originals release-105 120 0.15
 ```
 
-On 26 December the local live run achieved 15/25 first-turn successes and no observed hard eligibility violations across 59 cards. Mean latency was 4.24 seconds with 1.24 MCP calls per intent. A separate five-turn approval flow placed exactly one simulated order. The hosted chat version still needs release verification.
-
-## Phase 3 REST endpoints
+## Commerce REST endpoints
 
 Authenticated endpoints:
 
@@ -137,7 +146,7 @@ Authenticated endpoints:
 
 Monetary values use integer paise. ETA uses Haversine distance, 20 km/h default travel speed and the maximum dish preparation time for cart items.
 
-## Phase 4 order endpoints
+## Order endpoints
 
 Authenticated endpoints:
 
@@ -151,14 +160,6 @@ Preview tokens are cryptographically random, stored as SHA-256 hashes and expire
 
 ## Known limitations
 
-- The public Render backend needs the latest Genie changes before using it with this frontend.
-- The simulator assumes one backend process and does not implement distributed scheduling.
-- Render, Neon, Gemini and Cloudflare resources are not configured automatically.
-
-## Phase 8 local verification
-
-Earlier hybrid-agent results do not measure the current Gemini path. The chat supports optional browser dictation and read-aloud. See [Phase 8 acceptance](docs/PHASE_8.md) for verification steps, measurements and limits. No additional service or database migration is needed.
-
-## Phase 9 conversational ordering
-
-Search by dish, restaurant, cuisine or breakfast category with an explicit budget or ETA. Select a verified recommendation, refer to its position or paste its catalogue label. The next step is a cart preview. See [Phase 9 evidence and limitations](docs/PHASE_9.md).
+- Nine tasks failed, including incomplete orders, clarification and relevance misses. Two original cases cannot fully demonstrate their guardrails. Read the [scoring limitations](docs/EVALUATION.md#failure-interpretation).
+- Cold starts, model variability and quotas affect chat. One API process runs the simulator and limits sandbox issuance. Evaluation users persist.
+- Review [security and dependency exposure](docs/ISSUES_AND_RESOLUTIONS.md) and [submission gates](docs/SUBMISSION.md) before release. No real payments or deliveries.
