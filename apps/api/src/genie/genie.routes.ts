@@ -69,7 +69,12 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
       const claimStart = Date.now();
       const began = await beginTurn(user.id, parsed.data.conversationId, parsed.data.clientMessageId, parsed.data.message);
       if (began.duplicate) {
-        if (began.assistant?.content) {
+        if (!began.assistant) {
+          writeSse(reply.raw, {
+            id:"replay",event:"error",
+            data:{code:"TURN_UNRESOLVED",message:"This turn has no saved receipt. Refresh your chat, cart and orders before continuing."}
+          });
+        } else if (began.assistant.content) {
           writeSse(reply.raw, {
             id: "replay",
             event: "text_delta",

@@ -12,7 +12,7 @@ export class GenieMcpClient {
   readonly client = new Client({ name: "twiggy-genie-agent", version: "0.1.0" });
   private transport: StreamableHTTPClientTransport | null = null;
 
-  constructor(private readonly bearerToken: string) {}
+  constructor(private readonly bearerToken: string, private readonly signal?: AbortSignal) {}
 
   async connect(): Promise<void> {
     const env = readEnvironment();
@@ -22,7 +22,12 @@ export class GenieMcpClient {
         headers: { authorization: `Bearer ${this.bearerToken}` }
       }
     });
-    await this.client.connect(this.transport);
+    try {
+      await this.client.connect(this.transport, {signal:this.signal});
+    } catch (error) {
+      await this.client.close().catch(()=>{});
+      throw error;
+    }
   }
 
   async listTools() {
@@ -30,7 +35,11 @@ export class GenieMcpClient {
   }
 
   async callTool(name: string, arguments_: Record<string, unknown>): Promise<McpToolResult> {
-    return await this.client.callTool({ name, arguments: arguments_ }) as McpToolResult;
+    // An in-flight write must resolve so its receipt can still be persisted
+    // after a browser disconnect. Only cancel read-only requests.
+    const options = ["search_restaurants","get_menu","view_cart","track_order"].includes(name)
+      ? { signal:this.signal } : undefined;
+    return await this.client.callTool({ name, arguments: arguments_ }, undefined, options) as McpToolResult;
   }
 
   async close(): Promise<void> {

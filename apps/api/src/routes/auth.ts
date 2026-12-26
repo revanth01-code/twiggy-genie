@@ -141,12 +141,12 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     }
     const data = {
       name: parsed.data.name,
-      city,
+      city: parsed.data.city === undefined ? undefined : city,
       address: parsed.data.address,
       latitude: parsed.data.latitude,
       longitude: parsed.data.longitude,
       diet: parsed.data.diet,
-      allergens,
+      allergens: parsed.data.allergens === undefined ? undefined : allergens,
       defaultBudgetPaise: parsed.data.budget === undefined ? undefined : parsed.data.budget * 100
     };
     const hasProfileChange = Object.entries(parsed.data).some(([, value]) => value !== undefined);

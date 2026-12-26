@@ -12,7 +12,9 @@ const evalSchema = z.object({
 }).strict();
 
 export async function registerEvalRoutes(app: FastifyInstance): Promise<void> {
-  app.post("/api/eval/token", async (request, reply) => {
+  // Bound row creation per instance without relying on forwarded client IPs.
+  const issued: number[] = [];
+  app.post("/api/eval/token", {bodyLimit:8192}, async (request, reply) => {
     const parsed = evalSchema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "Invalid evaluation profile", issues: parsed.error.issues } });
     let city: keyof typeof CITY_FALLBACK_COORDINATES;
@@ -23,6 +25,13 @@ export async function registerEvalRoutes(app: FastifyInstance): Promise<void> {
     } catch (error) {
       return reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: error instanceof Error ? error.message : "Invalid evaluation profile" } });
     }
+    const now = Date.now();
+    while (issued.length && issued[0]! <= now-60000) issued.shift();
+    if (issued.length >= 120) {
+      const wait = Math.ceil((issued[0]!+60000-now)/1000);
+      return reply.header("Retry-After",String(wait)).status(429).send({error:{code:"RATE_LIMITED",message:"Please retry later."}});
+    }
+    issued.push(now);
     const fallback = CITY_FALLBACK_COORDINATES[city];
     const user = await prisma.user.create({
       data: {
@@ -40,6 +49,6 @@ export async function registerEvalRoutes(app: FastifyInstance): Promise<void> {
       }
     });
     const token = app.jwt.sign({ sub: user.id, sandbox: true }, { expiresIn: "24h" });
-    return reply.status(200).send({ token });
+    return reply.header("Cache-Control","no-store").status(200).send({ token });
   });
 }

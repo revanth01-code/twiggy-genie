@@ -957,3 +957,15 @@ it("offers meal time only as a soft hint and passes explicit filters unchanged",
   });
   expect(state.call.mock.calls[0]?.[1]).not.toHaveProperty("meal");
 });
+
+it("reports uncertain persistence without replaying the model or commerce", async () => {
+  step([{ text: "Ready." }]);
+  state.persist.mockRejectedValueOnce(new Error("write failed"));
+  const r = await turn();
+  expect(r.event("error")).toMatchObject({
+    code: "TURN_UNRESOLVED",
+    retryableRead: false,
+  });
+  expect(state.call).not.toHaveBeenCalled();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

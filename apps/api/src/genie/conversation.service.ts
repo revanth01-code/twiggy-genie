@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {publicActionSchema,selectionSchema} from "@twiggy/shared";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
@@ -63,6 +64,12 @@ export async function deleteConversation(userId: string, conversationId: string)
   return { success: true };
 }
 
+// Longer than the maximum 128-character public key. The existing composite
+// unique index binds one response to its request even if timestamps collide.
+export function replyKey(clientMessageId: string) {
+  return "reply:" + createHash("sha512").update(clientMessageId).digest("hex");
+}
+
 export async function beginTurn(
   userId: string,
   conversationId: string,
@@ -81,9 +88,8 @@ export async function beginTurn(
     }
   });
   if (existing) {
-    const assistant = await prisma.genieMessage.findFirst({
-      where: { conversationId, createdAt: { gt: existing.createdAt } },
-      orderBy: { createdAt: "asc" }
+    const assistant = await prisma.genieMessage.findUnique({
+      where: { conversationId_clientMessageId: { conversationId, clientMessageId: replyKey(clientMessageId) } }
     });
     return { duplicate: true as const, conversation, existing, assistant: assistant?.role === "ASSISTANT" ? assistant : null };
   }
@@ -118,7 +124,7 @@ export function publicEvents(events: Awaited<ReturnType<typeof getConversation>>
 
 export function publicConversation(row: Awaited<ReturnType<typeof getConversation>>) {
   const { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt } = row;
-  const visible = messages.map(message => ({...message, structuredEvents:publicEvents(message.structuredEvents)}));
+  const visible = messages.map(message => ({...message, clientMessageId:message.role==='ASSISTANT'?null:message.clientMessageId, structuredEvents:publicEvents(message.structuredEvents)}));
   return { id, title, createdAt, updatedAt, messages:visible, pendingApprovalStage, pendingPreviewExpiresAt,
     pendingCartVersion: row.pendingCartVersion, pendingProfileVersion: row.pendingProfileVersion,
     turnInProgress: Boolean(row.activeTurnId && row.turnStartedAt && Date.now() - row.turnStartedAt.getTime() < 120_000) };
@@ -153,6 +159,7 @@ export async function persistAssistantMessage(
         data: {
           conversationId,
           role: "ASSISTANT",
+          clientMessageId: replyKey(clientMessageId),
           content,
           structuredEvents: structuredEvents as object,
           inputTokens: usage.inputTokens,

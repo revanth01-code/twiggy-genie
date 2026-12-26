@@ -129,7 +129,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     text += delta;
     emit("text_delta", { delta });
   };
-  const client = new GenieMcpClient(input.bearerToken);
+  const signal = AbortSignal.any([input.abortSignal, AbortSignal.timeout(env.genieRequestTimeoutMs)]);
+  const client = new GenieMcpClient(input.bearerToken,signal);
   let toolCalls = 0;
   let inputTokens = 0;
   let outputTokens = 0;
@@ -147,7 +148,6 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       throw new TurnError("GENIE_MCP_ERROR","Could not connect to commerce tools.");
     } finally { timing.connectMs=Date.now()-start; }
   }
-  const signal = AbortSignal.any([input.abortSignal, AbortSignal.timeout(env.genieRequestTimeoutMs)]);
   let policy: Awaited<ReturnType<typeof searchPolicy>> | undefined;
   let plan: Frame | undefined;
   let resultSet: Recommendations | undefined;
@@ -808,7 +808,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         );
       } catch (persistErr) {
         const code = (persistErr as { code?: string } | null)?.code ?? "PERSIST_FAILED";
-        console.error(JSON.stringify({ event: "persist_assistant_failed", conversationId, code }));
+        console.error(JSON.stringify({ event: "persist_assistant_failed", code }));
+        emit("error", {code:"TURN_UNRESOLVED",message:"This reply could not be saved. Check your cart and orders before continuing.",retryableRead:false});
       }
       if(env.genieSimpleAgent) console.info(JSON.stringify({event:"simple_turn",...timing,
         attempts,persistMs:Date.now()-saving,elapsedMs:Date.now()-started}));

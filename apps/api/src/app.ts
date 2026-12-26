@@ -21,6 +21,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   const env = readEnvironment();
   const mcpDiagnosticsEnabled = process.env.MCP_DIAGNOSTICS === "true";
   const app = Fastify({
+    // Bound public JSON before Zod or the MCP SDK traverses collections.
+    bodyLimit: 64 * 1024,
     logger: env.nodeEnv === "development" || mcpDiagnosticsEnabled
       ? { level: "info", redact: ["req.headers.authorization"] }
       : false
