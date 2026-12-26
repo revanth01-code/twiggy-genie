@@ -2,6 +2,12 @@
 
 ## Status
 
+### Phase 10.4 · 26 December 2026
+
+Chat and order details share authenticated delivery streams and a five-stage timeline. Simplified Genie can request a read-only summary from the last 30 deliveries. Current requests and commerce checks take priority over inferred favorites, unit prices, spice and the Asia/Kolkata meal period. The public static route `/integrations/` documents Streamable HTTP, private bearer setup and isolated evaluation users.
+
+Local checks passed across API (195 tests), shared (11) and web (10), plus two controlled Chrome scenarios. Typecheck, lint and production builds passed. No deployment or paid evaluation ran.
+
 ### Phase 10.3 · 26 December 2026
 
 The simplified Genie path uses four exchanges of structured task references, scoped discovery, validated selection and bounded tool recovery. Profile and cart enforcement remain in commerce. API, shared and web suites passed 192, four and seven tests respectively. Live Gemini and authenticated loopback MCP verified no tool use for social chat or food discussion, an explicit correction, an unrelated request and one approved simulated checkout. A subsequent read-only verification retained the ₹300 budget and spice range after re-ranking. These regressions are independent of M6.

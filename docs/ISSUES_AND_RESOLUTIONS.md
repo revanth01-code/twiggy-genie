@@ -2,6 +2,10 @@
 
 ## Resolved
 
+### Phase 10.4 · Chat tracking after a disconnect
+
+Chat previously replaced the last known state with a pause message and required leaving the chat to recover. A client now shares one stream per order, retains the latest snapshot during bounded retries and provides an inline reconnect button. Cancellation ends the timeline. Controlled stream tests cover session isolation and retry cleanup. Chrome verified reload with duplicate receipts.
+
 ### Phase 10.3 · Search scope and recommendation recovery
 
 A live switch to dessert inherited a previous spice restriction. A later ranking request lost its spending limit when Gemini marked the same catalogue query as new. The local tool schema now requests scope, and re-ranking the same structured target retains limits unless corrected. Profile and active cart restrictions are always applied by commerce. A selected card binds the add proposal to its verified ID. The first live run stopped before a write. The next completed a ₹148 order after independent cart and checkout approvals. The last read-only check retained the ₹300 limit. A model can still choose a different target or misinterpret a preference.
