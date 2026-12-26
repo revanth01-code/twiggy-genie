@@ -927,3 +927,33 @@ it("excludes newly unsafe history and never shares hints between owners", async 
   ]);
   expect(state.dishes).toHaveBeenCalledTimes(1);
 });
+
+it("offers meal time only as a soft hint and passes explicit filters unchanged", async () => {
+  state.call.mockResolvedValueOnce(
+    success({
+      items: [],
+      page: 1,
+      limit: 3,
+      total: 0,
+      estimatedLocationUsed: true,
+      emptyReason: "NO_ELIGIBLE_DISH",
+    }),
+  );
+  tool("search_restaurants", {
+    cuisine: "Desserts",
+    max_eta: 20,
+    max_price: 250,
+    excluded_allergens: ["dairy"],
+  });
+  tool("recommend_dishes", { message: "What would you like to try instead?" });
+  await turn();
+  expect(fetchMock.mock.calls[0]?.[1].body).toMatch(/Local time \d\d:\d\d IST/);
+  expect(state.call.mock.calls[0]?.[1]).toMatchObject({
+    open_only: true,
+    cuisine: "desserts",
+    max_eta: 20,
+    max_price: 250,
+    excluded_allergens: ["dairy"],
+  });
+  expect(state.call.mock.calls[0]?.[1]).not.toHaveProperty("meal");
+});

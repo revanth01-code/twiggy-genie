@@ -21,7 +21,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import { genieEventSchema, isPureApproval } from "@twiggy/shared";
+import { genieEventSchema, isPureApproval, mealContext } from "@twiggy/shared";
 import { z } from "zod";
 import {
   approval,
@@ -213,28 +213,17 @@ function Delivery({ api, id }: { api: Api; id: string }) {
   );
 }
 function Meal({ pick }: { pick: (s: string) => void }) {
-  const h = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date()),
-  );
-  const [meal, dish] =
-    h < 11
-      ? ["Breakfast", "Idli Sambar"]
-      : h < 16
-        ? ["Lunch", "Veg Thali"]
-        : h < 19
-          ? ["Evening snack", "Pav Bhaji"]
-          : ["Dinner", "Dal Makhani"];
+  const { meal } = mealContext();
   return (
     <div className="shortcuts">
       <button className="minor" onClick={() => pick("Mera usual order batao.")}>
         My usual
       </button>
-      <button className="minor" onClick={() => pick(dish!)}>
-        {meal} · {dish}
+      <button
+        className="minor"
+        onClick={() => pick("Suggest something for " + meal)}
+      >
+        {meal[0]?.toUpperCase() + meal.slice(1)} ideas
       </button>
     </div>
   );
