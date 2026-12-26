@@ -2,6 +2,10 @@
 
 ## Status
 
+### Phase 10.3 · 26 December 2026
+
+The simplified Genie path uses four exchanges of structured task references, scoped discovery, validated selection and bounded tool recovery. Profile and cart enforcement remain in commerce. API, shared and web suites passed 192, four and seven tests respectively. Live Gemini and authenticated loopback MCP verified no tool use for social chat or food discussion, an explicit correction, an unrelated request and one approved simulated checkout. A subsequent read-only verification retained the ₹300 budget and spice range after re-ranking. These regressions are independent of M6.
+
 ### Phase 7 local frontend acceptance on 23 December 2026
 
 The static frontend is integrated with the latest local backend. See the [frontend guide](./FRONTEND.md), [desktop landing page](./screenshots/landing-1440.png), [chat preview](./screenshots/preview.png), [mobile cart](./screenshots/cart-mobile.png) and [tracking](./screenshots/tracking.png).

@@ -695,3 +695,164 @@ it("exposes the same safe proposal fields over SSE and stored history", async ()
   expect(publicEvents([event])).toEqual([{ event: event.event, data: safe }]);
   expect(data.profileVersion).toBe(2);
 });
+
+it("recovers malformed function output before any dispatch", async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      candidates: [{ finishReason: "MALFORMED_FUNCTION_CALL" }],
+    }),
+  );
+  step([{ text: "What would you like to explore?" }]);
+  const r = await turn();
+  expect(r.event("error")).toBeUndefined();
+  expect(r.content).toBe("What would you like to explore?");
+  expect(state.call).not.toHaveBeenCalled();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+it("rejects a malformed batch before dispatching its first sibling", async () => {
+  step([
+    { functionCall: { name: "preview_order", args: {} } },
+    { functionCall: { name: "get_menu", args: { restaurant_id: "bad" } } },
+  ]);
+  step([{ text: "Which restaurant?" }]);
+  const r = await turn();
+  expect(r.content).toBe("Which restaurant?");
+  expect(state.call).not.toHaveBeenCalled();
+});
+it.each([{ ids: [] }, { ids: [dish.id] }])(
+  "rechecks empty choices and ungrounded facts once",
+  async ({ ids }) => {
+    tool("get_menu", { restaurant_id: restaurant.id });
+    tool("recommend_dishes", {
+      dish_ids: ids,
+      message: ids.length
+        ? "Costs INR 999, arrives in 3 minutes."
+        : "Found something.",
+    });
+    tool("recommend_dishes", {
+      dish_ids: [dish.id],
+      message: "Here is a match.",
+    });
+    const r = await turn();
+    expect(r.event("recommendations")?.items).toHaveLength(1);
+    expect(r.content).not.toMatch(/999|3 minutes/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  },
+);
+it("allows menu inspection then a grounded proposal without executing a write", async () => {
+  const branch = {
+    ...restaurant,
+    cuisine: "Indian",
+    rating: 4,
+    priceBand: 2,
+    distanceKm: 1,
+    minimumEligibleDishPricePaise: 27200,
+    estimatedFastestEligibleEtaMinutes: 19,
+    eligibleDishCount: 1,
+    matchedBy: "dish",
+    eligibleDishSummaries: menu.items,
+  };
+  state.call.mockResolvedValueOnce(
+    success({
+      items: [branch],
+      total: 1,
+      page: 1,
+      limit: 3,
+      estimatedLocationUsed: true,
+    }),
+  );
+  tool("search_restaurants", { query: "dosa", max_price: 600 });
+  tool("get_menu", { restaurant_id: restaurant.id });
+  tool("add_to_cart", { dish_id: dish.id, quantity: 1 });
+  const r = await turn();
+  expect(r.event("error")).toBeUndefined();
+  expect(r.event("action_proposed")?.name).toBe("add_to_cart");
+  expect(state.call.mock.calls.some((c) => c[0] === "add_to_cart")).toBe(false);
+  expect(state.call.mock.calls[1]?.[1]).toMatchObject({
+    restaurant_id: restaurant.id,
+    max_price: 600,
+  });
+});
+it("retries unsupported catalogue claims in direct replies without forwarding them", async () => {
+  step([{ text: "D9999 for INR 900." }]);
+  step([{ text: "What is your preferred cuisine?" }]);
+  const r = await turn();
+  expect(r.content).toBe("What is your preferred cuisine?");
+  expect(state.call).not.toHaveBeenCalled();
+});
+
+it("grounds a numeric single-dish explanation in the current record", async () => {
+  tool("get_menu", { restaurant_id: restaurant.id });
+  tool("recommend_dishes", {
+    dish_ids: [dish.id],
+    message: "This one costs INR 272 and arrives in 19 minutes.",
+  });
+  const r = await turn();
+  expect(r.event("recommendations")?.items).toHaveLength(1);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+it("keeps verified choices and discards repeated fabricated pricing", async () => {
+  tool("get_menu", { restaurant_id: restaurant.id });
+  for (let n = 0; n < 2; n++)
+    tool("recommend_dishes", { dish_ids: [dish.id], message: "Only INR 999." });
+  const r = await turn();
+  expect(r.event("recommendations")?.items).toHaveLength(1);
+  expect(r.content).not.toMatch(/999|0 selected/);
+  expect(r.content).toContain("272");
+});
+
+it("keeps a safe second sentence if a repeated price claim cannot be verified", async () => {
+  tool("get_menu", { restaurant_id: restaurant.id });
+  for (let n = 0; n < 2; n++)
+    tool("recommend_dishes", {
+      dish_ids: [dish.id],
+      message: "This costs INR 999. Here is my pick!",
+    });
+  const r = await turn();
+  expect(r.content).toContain("Here is my pick!");
+  expect(r.content).not.toContain("999");
+  expect(r.event("recommendations")?.items).toHaveLength(1);
+});
+it("does not treat a cart read as authority for unrelated model prices", async () => {
+  tool("view_cart", {});
+  step([{ text: "That is INR 999." }]);
+  step([{ text: "Your cart total is INR 272." }]);
+  expect((await turn()).content).toBe("Your cart total is INR 272.");
+  expect(state.call).toHaveBeenCalledTimes(1);
+});
+
+it("keeps hard limits on a re-ranked identical catalogue target even when the provider labels it new", async () => {
+  const limits = {
+    max_total: 300,
+    max_eta: 30,
+    excluded_allergens: ["peanut"],
+  };
+  const prior = {
+    match: "dish" as const,
+    query: "dosa",
+    cuisine: "south indian",
+  };
+  const call = vi.fn().mockResolvedValue({ items: [], total: 0 });
+  for (const args of [
+    { query: " Dosa ", scope: "new", sort: "eta" },
+    { query: "dosa", scope: "correct", max_price: 350 },
+    { cuisine: "Desserts", scope: "new" },
+  ])
+    await new Discovery(user.city, limits, prior).search(
+      call,
+      "search_restaurants",
+      args,
+    );
+  expect(call.mock.calls[0]?.[1]).toMatchObject({
+    max_price: 300,
+    max_eta: 30,
+    sort: "eta",
+    excluded_allergens: ["peanut"],
+  });
+  expect(call.mock.calls[1]?.[1]).toMatchObject({
+    max_price: 350,
+    max_eta: 30,
+    excluded_allergens: ["peanut"],
+  });
+  expect(call.mock.calls[2]?.[1]).not.toHaveProperty("max_price");
+});

@@ -2,6 +2,12 @@
 
 ## Resolved
 
+### Phase 10.3 · Search scope and recommendation recovery
+
+A live switch to dessert inherited a previous spice restriction. A later ranking request lost its spending limit when Gemini marked the same catalogue query as new. The local tool schema now requests scope, and re-ranking the same structured target retains limits unless corrected. Profile and active cart restrictions are always applied by commerce. A selected card binds the add proposal to its verified ID. The first live run stopped before a write. The next completed a ₹148 order after independent cart and checkout approvals. The last read-only check retained the ₹300 limit. A model can still choose a different target or misinterpret a preference.
+
+Repeated unsupported numeric claims previously discarded valid choices. A bounded retry can now retain validated cards and safe sentences without forwarding unverified prices. If no sentence survives, the verified details may appear alone. Private proposal versions remain available for revalidation and are omitted from public chat and history.
+
 ### Genie real-Groq loopback verification
 - **Issue:** Phase 6 required real MCP-loopback and direct Groq evidence.
 - **Root cause:** The agent was not yet implemented or verified.

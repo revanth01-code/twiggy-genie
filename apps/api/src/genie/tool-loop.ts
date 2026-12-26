@@ -43,6 +43,8 @@ export type NeutralMessage =
     };
 
 export interface ToolSpec {
+  // Permit stricter model-facing parameters while retaining validated defaults.
+  providerSchema?: z.ZodTypeAny;
   terminal?: boolean;
   // Only local, read-only result selectors may ask for a corrected answer.
   validateSelection?: (args: Record<string, unknown>) => boolean;
@@ -108,6 +110,9 @@ export class ToolLoopError extends Error {
 }
 
 export interface RunToolLoopInput {
+  // Simplified path only. A discarded malformed step has no tool side effects.
+  recoverMalformed?: boolean;
+  validateReply?: (text: string) => boolean;
   onStep?: (result: ToolLoopStepResult) => void;
   onAttempt?: (attempt: Attempt) => void;
   providers: readonly ConversationToolProvider[];
@@ -326,7 +331,7 @@ export function createGeminiToolLoopProvider(
       }
 
       const functionDeclarations = input.tools.map((t) => {
-        const schema = t.inputSchema;
+        const schema = t.providerSchema ?? t.inputSchema;
         const parameters =
           schemas.get(schema) ?? zodToToolJsonSchema(schema, true);
         schemas.set(schema, parameters);
@@ -801,6 +806,8 @@ export async function runConversationToolLoop(
     let finalText = "";
     let failedBeforeMutation = false;
     let correctedSelection = false;
+    let repair: string | undefined;
+    let repaired = false;
 
     while (steps < input.maxSteps) {
       if (input.abortSignal.aborted) {
@@ -832,7 +839,9 @@ export async function runConversationToolLoop(
             onBytes: (n) => {
               metric.bytes = n;
             },
-            instructions: input.instructions,
+            instructions: repair
+              ? input.instructions + " " + repair
+              : input.instructions,
             messages: loopMessages,
             tools: offered,
             toolChoice: offered.some((t) => t.terminal)
@@ -916,6 +925,44 @@ export async function runConversationToolLoop(
       inputTokens += stepResult.inputTokens;
       outputTokens += stepResult.outputTokens;
 
+      if (input.recoverMalformed && !mutationDispatched) {
+        // Validate the entire batch before executing any sibling. Never replay
+        // a write, or send Gemini a partial set of functionResponse parts.
+        const batch = stepResult.toolCalls;
+        if (batch.some((tc) => !offered.some((t) => t.name === tc.name)))
+          throw new ToolLoopError("INVALID_TOOL_ARGUMENTS", false);
+        const malformed = batch.some((tc) => {
+          const spec = toolMap.get(tc.name);
+          if (!spec) return true;
+          if (
+            batch.length > 1 &&
+            (spec.terminal || MUTATING_TOOLS.has(tc.name))
+          )
+            return true;
+          return (
+            !spec.terminal && !spec.inputSchema.safeParse(tc.rawArgs).success
+          );
+        });
+        const incomplete =
+          batch.length === 0 &&
+          (offered.some((t) => t.terminal) ||
+            !stepResult.text.trim() ||
+            input.validateReply?.(stepResult.text) === false);
+        if (
+          malformed ||
+          incomplete ||
+          stepResult.finishReason === "MALFORMED_FUNCTION_CALL"
+        ) {
+          if (repaired || correctedSelection || steps >= input.maxSteps)
+            throw new ToolLoopError("INVALID_TOOL_ARGUMENTS", false);
+          repaired = true;
+          repair =
+            "The last output could not be verified. Send one valid call from the available schemas, or clarify if information is missing. Leave catalogue facts to verified cards.";
+          continue;
+        }
+        repair = undefined;
+      }
+
       if (stepResult.toolCalls.length === 0) {
         if (offered.some((t) => t.terminal))
           throw new ToolLoopError(
@@ -984,6 +1031,7 @@ export async function runConversationToolLoop(
           toolCalls++;
           const retry =
             !correctedSelection &&
+            !repaired &&
             steps < input.maxSteps &&
             toolCalls < input.maxToolCalls;
           correctedSelection = true;
