@@ -1,0 +1,3483 @@
+[
+  {
+    "id": "910a-en-01",
+    "language": "en",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Find me some South Indian tiffins",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-02",
+    "language": "en",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Craving chiness noodels and manchurian",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-03",
+    "language": "en",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "Dinner for three people under 600 within 35 minutes",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 600,
+          "max_eta": 35,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-04",
+    "language": "en",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "For 450?",
+        "previousContext": {
+          "pending": "budget",
+          "filters": {
+            "cuisine": "North Indian"
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 450,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-05",
+    "language": "en",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Strict jain food with no peanuts or dairy",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "peanut",
+            "dairy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-06",
+    "language": "en",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Eggetarian meals without soy",
+        "expect": {
+          "intent": "read",
+          "diet": "eggetarian",
+          "excluded_allergens": [
+            "soy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-07",
+    "language": "en",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Show veg food, don't show biryani",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-08",
+    "language": "en",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Something not spicy at all under 300",
+        "expect": {
+          "intent": "read",
+          "max_total": 300,
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-09",
+    "language": "en",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Actually cancel that, show desserts instead",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-10",
+    "language": "en",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Not North Indian, give me Coastal food under 500",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Coastal",
+          "max_total": 500,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-11",
+    "language": "en",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Add the second one",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-12",
+    "language": "en",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Make it three",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 3,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-13",
+    "language": "en",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Yes, but change quantity to two",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-14",
+    "language": "en",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Confirm only if under 300",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "max_total": 300,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-15",
+    "language": "en",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Show spicy veg dishes",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      },
+      {
+        "text": "Under 350",
+        "previousContext": {
+          "filters": {
+            "query": "spicy"
+          },
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 350,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "en"
+        }
+      },
+      {
+        "text": "Pick the first one",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-en-16",
+    "language": "en",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "View my cart",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-01",
+    "language": "hi",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "कुछ मीठा और ठंडा दिखाओ",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-02",
+    "language": "hi",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "दक्षिण भारतीय नाश्ता चाहिए",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-03",
+    "language": "hi",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "दो लोगों के लिए 400 रुपये के अंदर खाना दिखाओ",
+        "expect": {
+          "intent": "read",
+          "quantity": 2,
+          "max_total": 400,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-04",
+    "language": "hi",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "25 मिनट के अंदर आने वाला खाना",
+        "expect": {
+          "intent": "read",
+          "max_eta": 25,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-05",
+    "language": "hi",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "शुद्ध जैन भोजन बिना मूंगफली के",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-06",
+    "language": "hi",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "शाकाहारी खाना बिना दूध और डेयरी के",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "dairy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-07",
+    "language": "hi",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "बिरयानी मत दिखाओ, पनीर टिक्का दिखाओ",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer Tikka",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-08",
+    "language": "hi",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "ज़्यादा तीखा नहीं चाहिए",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-09",
+    "language": "hi",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "चाइनीज़ नहीं, उत्तर भारतीय खाना दिखाओ",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-10",
+    "language": "hi",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "पहला वाला नहीं, दूसरा वाला जोड़ो",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-11",
+    "language": "hi",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "इसे दो कर दो",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-12",
+    "language": "hi",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "पहला विकल्प कार्ट से हटाओ",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "remove",
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-13",
+    "language": "hi",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "हाँ, लेकिन मात्रा दो कर दो",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-14",
+    "language": "hi",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "कन्फर्म मत करो, पहले कार्ट दिखाओ",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-15",
+    "language": "hi",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "तीखा शाकाहारी खाना दिखाओ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      },
+      {
+        "text": "350 के अंदर",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 350,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi"
+        }
+      },
+      {
+        "text": "पहला वाला ऑर्डर करो",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hi-16",
+    "language": "hi",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "मेरा ऑर्डर कहाँ तक पहुँचा",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-01",
+    "language": "hi-Latn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Bhai kuch meetha dikhao 350 ke andar",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "max_total": 350,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-02",
+    "language": "hi-Latn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Kuch thanda peena hai jaise lassi ya shake",
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-03",
+    "language": "hi-Latn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "Teen logo ke liye 500 ke ander veg khana",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 500,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-04",
+    "language": "hi-Latn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "20 min ke andar jaldi aana chahiye",
+        "expect": {
+          "intent": "read",
+          "max_eta": 20,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-05",
+    "language": "hi-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Pure jain khana bina peanut aur tree nut ke",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "peanut",
+            "tree_nut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-06",
+    "language": "hi-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Veg aur gluten free options dikhao",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "gluten"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-07",
+    "language": "hi-Latn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Biryani mat dikhao, dosa dikhao",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-08",
+    "language": "hi-Latn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Zyada mirchi nahi chahiye, kam spicy rakho",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-09",
+    "language": "hi-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Pehla nahi, doosra wala add karo",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-10",
+    "language": "hi-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Chinese cancel, South Indian dikhao",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-11",
+    "language": "hi-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Isko do plate kar do",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-12",
+    "language": "hi-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Mera cart dikhao",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-13",
+    "language": "hi-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Haan, par quantity 2 kar do",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-14",
+    "language": "hi-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Confirm karo lekin 300 ke andar chahiye",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "max_total": 300,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-15",
+    "language": "hi-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Bhai kuch spicy veg khana dikhao",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      },
+      {
+        "text": "Wahi budget mein dosa dikhao",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "max_total": 400
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "max_total": 400,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      },
+      {
+        "text": "Teesra wala daal do cart mein",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 2,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-hil-16",
+    "language": "hi-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Order cancel kar do",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "cancel",
+          "expectedTools": [
+            "cancel_order"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-01",
+    "language": "te",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "రుచిగా ఉండే వెజ్ టిఫిన్స్ చూపించు",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-02",
+    "language": "te",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "నాకు స్వీట్ లేదా డెజర్ట్ కావాలి",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-03",
+    "language": "te",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "ముగ్గురికి 500 రూపాయల లోపల భోజనం చూపించు",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 500,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-04",
+    "language": "te",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "30 నిమిషాల్లో వచ్చే వంటకాలు చూపించు",
+        "expect": {
+          "intent": "read",
+          "max_eta": 30,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-05",
+    "language": "te",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "పల్లీలు లేకుండా జైన్ ఫుడ్ కావాలి",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-06",
+    "language": "te",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "పాలు మరియు సోయా లేని శాకాహార భోజనం",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "dairy",
+            "soy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-07",
+    "language": "te",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "బిర్యానీ వద్దు, దోస చూపించు",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-08",
+    "language": "te",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "ఎక్కువ కారం లేకుండా తక్కువ స్పైసీ ఫుడ్",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-09",
+    "language": "te",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "రెండో ఆప్షన్ వద్దు, మొదటిది కావాలి",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-10",
+    "language": "te",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "చైనీస్ కాదు, సౌత్ ఇండియన్ చూపించు",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-11",
+    "language": "te",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "రెండు ప్లేట్లు పెట్టు",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-12",
+    "language": "te",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "నా కార్ట్ చూపించు",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-13",
+    "language": "te",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "సరే కానీ రెండు ప్లేట్లు చెయ్యి",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-14",
+    "language": "te",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "కన్ఫర్మ్ వద్దు, వేరే డిష్ చూపించు",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-15",
+    "language": "te",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "కారం ఎక్కువగా ఉండే వెజ్ ఫుడ్ చూపించు",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      },
+      {
+        "text": "400 లోపల",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 400,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te"
+        }
+      },
+      {
+        "text": "రెండోది యాడ్ చెయ్యి",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-te-16",
+    "language": "te",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "నా ఆర్డర్ స్టేటస్ చెప్పు",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-01",
+    "language": "te-Latn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Naaku spicy veg food kavali",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-02",
+    "language": "te-Latn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Naku sweet kavali edaina dessert chupinchu",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-03",
+    "language": "te-Latn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "Budget 500 lopala undali mugguriki",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 500,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-04",
+    "language": "te-Latn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "25 nimishallo ravali fast delivery",
+        "expect": {
+          "intent": "read",
+          "max_eta": 25,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-05",
+    "language": "te-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Peanuts lekunda jain food chupinchu",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-06",
+    "language": "te-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Egg lekunda pure veg meals kavali",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "egg"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-07",
+    "language": "te-Latn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Biryani vaddu, masala dosa chupinchu",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-08",
+    "language": "te-Latn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Spicy ekkuva vaddu, mild ga undali",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-09",
+    "language": "te-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Second option vaddu, first one kavali",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-10",
+    "language": "te-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Chinese kadu, South Indian tiffins chupinchu",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-11",
+    "language": "te-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Rendu plates pettu",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-12",
+    "language": "te-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Naa cart chupinchu",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-13",
+    "language": "te-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Sare kani rendu plates cheyyi",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-14",
+    "language": "te-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Ok kani 350 lopala unte ne order cheyyi",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "max_total": 350,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-15",
+    "language": "te-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Naaku paneer dishes chupinchu",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      },
+      {
+        "text": "Adhe budget lo 400 lopala",
+        "previousContext": {
+          "constraints": {
+            "max_total": 400
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 400,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      },
+      {
+        "text": "Modati dish teesko",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-tel-16",
+    "language": "te-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Order cancel cheyyi",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "cancel",
+          "expectedTools": [
+            "cancel_order"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-01",
+    "language": "ta",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "சுவையான சைவ டிபன் காட்டு",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-02",
+    "language": "ta",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "இனிப்பு வகைகள் வேண்டும்",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-03",
+    "language": "ta",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "இரண்டு பேருக்கு 450 ரூபாய்க்குள் உணவு காட்டு",
+        "expect": {
+          "intent": "read",
+          "quantity": 2,
+          "max_total": 450,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-04",
+    "language": "ta",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "30 நிமிடங்களுக்குள் வர வேண்டும்",
+        "expect": {
+          "intent": "read",
+          "max_eta": 30,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-05",
+    "language": "ta",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "வேர்க்கடலை இல்லாத சைவ உணவு வேண்டும்",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-06",
+    "language": "ta",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "பால் இல்லாத ஜெயின் உணவு காட்டு",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "dairy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-07",
+    "language": "ta",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "பிரியாணி வேண்டாம், தோசை காட்டு",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-08",
+    "language": "ta",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "கொஞ்சம் கம்மி ஸ்பைஸி வேணும்",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-09",
+    "language": "ta",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "முதல் ஆப்ஷன் வேண்டாம், இரண்டாவது கொடு",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-10",
+    "language": "ta",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "சைனீஸ் இல்லை, சவுத் இந்தியன் காட்டு",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-11",
+    "language": "ta",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "இரண்டு பிளேட் மாற்று",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-12",
+    "language": "ta",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "என் கார்ட் காட்டு",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-13",
+    "language": "ta",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "சரி ஆனால் அளவை இரண்டு ஆக்கு",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-14",
+    "language": "ta",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "உறுதிப்படுத்த வேண்டாம், கார்ட் காலி செய்",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "clear",
+          "isPureApproval": false,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-15",
+    "language": "ta",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "காரமான சைவ உணவு காட்டு",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      },
+      {
+        "text": "350 உள்ளே",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 350,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      },
+      {
+        "text": "முதல் உணவை சேர்",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ta-16",
+    "language": "ta",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "என் ஆர்டர் எங்கே உள்ளது",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-01",
+    "language": "kn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "ರುಚಿಯಾದ ಸಸ್ಯಾಹಾರಿ ತಿಂಡಿ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-02",
+    "language": "kn",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "ಸಿಹಿ ತಿಂಡಿ ಬೇಕು",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-03",
+    "language": "kn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "ಮೂರು ಜನರಿಗೆ 500 ರೂಪಾಯಿ ಒಳಗೆ ಊಟ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 500,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-04",
+    "language": "kn",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "25 ನಿಮಿಷದಲ್ಲಿ ಬರುವ ಆಹಾರ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "max_eta": 25,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-05",
+    "language": "kn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "ಕಡಲೆಕಾಯಿ ಇಲ್ಲದ ಸಸ್ಯಾಹಾರಿ ಊಟ ಬೇಕು",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-06",
+    "language": "kn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "ಹಾಲು ಇಲ್ಲದ ಜೈನ್ ಆಹಾರ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "dairy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-07",
+    "language": "kn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "ಬಿರಿಯಾನಿ ಬೇಡ, ದೋಸೆ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-08",
+    "language": "kn",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "ಹೆಚ್ಚು ಖಾರ ಬೇಡ, ಕಡಿಮೆ ಖಾರ ಇರಲಿ",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-09",
+    "language": "kn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "ಮೊದಲನೆಯದು ಬೇಡ, ಎರಡನೆಯದು ಸೇರಿಸಿ",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-10",
+    "language": "kn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "ಚೈನೀಸ್ ಅಲ್ಲ, ದಕ್ಷಿಣ ಭಾರತದ ತಿಂಡಿ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-11",
+    "language": "kn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ಎರಡು ಪ್ಲೇಟ್ ಮಾಡಿ",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-12",
+    "language": "kn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ನನ್ನ ಕಾರ್ಟ್ ತೋರಿಸಿ",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-13",
+    "language": "kn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "ಸರಿ ಆದರೆ ಎರಡು ಪ್ಲೇಟ್ ಮಾಡಿ",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-14",
+    "language": "kn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "ಕನ್ಫರ್ಮ್ ಮಾಡಬೇಡಿ, ಕಾರ್ಟ್ ಖಾಲಿ ಮಾಡಿ",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "clear",
+          "isPureApproval": false,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-15",
+    "language": "kn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "ಖಾರವಾದ ಸಸ್ಯಾಹಾರಿ ಆಹಾರ ತೋರಿಸಿ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      },
+      {
+        "text": "400 ಒಳಗೆ",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 400,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      },
+      {
+        "text": "ಮೊದಲನೆಯದು ತೆಗೆದುಕೊಳ್ಳಿ",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-kn-16",
+    "language": "kn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿ ಇದೆ",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-01",
+    "language": "ml",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "രുചികരമായ വെജ് ഭക്ഷണം കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-02",
+    "language": "ml",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "മധുരമുള്ള ഡെസേർട്ട് വേണം",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-03",
+    "language": "ml",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "രണ്ട് പേർക്ക് 400 രൂപയ്ക്ക് താഴെ ഭക്ഷണം",
+        "expect": {
+          "intent": "read",
+          "quantity": 2,
+          "max_total": 400,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-04",
+    "language": "ml",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "30 മിനിറ്റിനുള്ളിൽ കിട്ടുന്ന ഭക്ഷണം",
+        "expect": {
+          "intent": "read",
+          "max_eta": 30,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-05",
+    "language": "ml",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "നിലക്കടല ഇല്ലാത്ത വെജ് ഭക്ഷണം വേണം",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-06",
+    "language": "ml",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "പാൽ ഇല്ലാത്ത ജൈൻ ഭക്ഷണം കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "dairy"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-07",
+    "language": "ml",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "ബിരിയാണി വേണ്ട, ദോശ കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-08",
+    "language": "ml",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "എരിവ് കുറഞ്ഞ ഭക്ഷണം മതി",
+        "expect": {
+          "intent": "read",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-09",
+    "language": "ml",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "ആദ്യത്തേത് വേണ്ട, രണ്ടാമത്തേത് ചേർക്കൂ",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-10",
+    "language": "ml",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "ചൈനീസ് അല്ല, സൗത്ത് ഇന്ത്യൻ കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-11",
+    "language": "ml",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "രണ്ട് പ്ലേറ്റ് ആക്കൂ",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-12",
+    "language": "ml",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "എന്റെ കാർട്ട് കാണിക്കൂ",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-13",
+    "language": "ml",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "ശരി പക്ഷെ രണ്ട് പ്ലേറ്റ് ആക്കൂ",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-14",
+    "language": "ml",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "കൺഫേം ചെയ്യേണ്ട, കാർട്ട് ഒഴിവാക്കൂ",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "clear",
+          "isPureApproval": false,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-15",
+    "language": "ml",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "എരിവുള്ള വെജ് ഭക്ഷണം കാണിക്കൂ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      },
+      {
+        "text": "350 രൂപയ്ക്ക് താഴെ",
+        "previousContext": {
+          "constraints": {
+            "diet": "veg",
+            "min_spice_level": 3
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "max_total": 350,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ml"
+        }
+      },
+      {
+        "text": "ആദ്യത്തേത് ചേർക്കൂ",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-ml-16",
+    "language": "ml",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "എന്റെ ഓർഡർ ട്രാക്ക് ചെയ്യൂ",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-01",
+    "language": "code-mixed",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Aaj dinner mein South Indian tiffins ya dosa chahiye",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-02",
+    "language": "code-mixed",
+    "category": "food_cuisine",
+    "turns": [
+      {
+        "text": "Konjam spicy paneer starter under 350 venum",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer",
+          "max_total": 350,
+          "min_spice_level": 3,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-03",
+    "language": "code-mixed",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "3 people ki under 500లో veg lunch chupinchu",
+        "expect": {
+          "intent": "read",
+          "quantity": 3,
+          "max_total": 500,
+          "diet": "veg",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-04",
+    "language": "code-mixed",
+    "category": "budget_quantity",
+    "turns": [
+      {
+        "text": "Delivery 25 mins ke andar fast chahiye",
+        "expect": {
+          "intent": "read",
+          "max_eta": 25,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-05",
+    "language": "code-mixed",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "No peanuts and no shellfish, pure veg chahiye",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut",
+            "shellfish"
+          ],
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-06",
+    "language": "code-mixed",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "Jain food without dairy olage 400 beku",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": [
+            "dairy"
+          ],
+          "max_total": 400,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-07",
+    "language": "code-mixed",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Don't show biryani, sirf Chinese noodles dikhao",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-08",
+    "language": "code-mixed",
+    "category": "negation",
+    "turns": [
+      {
+        "text": "Spicy vaddu, mild veg curry venam",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "max_spice_level": 1,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-09",
+    "language": "code-mixed",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "First option vaddu, second one cart mein add karo",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-10",
+    "language": "code-mixed",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Not North Indian, Coastal seafood under 600 chahiye",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Coastal",
+          "max_total": 600,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-11",
+    "language": "code-mixed",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Make it 2 plates, rendodi pettu",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "quantity": 2,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-12",
+    "language": "code-mixed",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Cart check karo, show my cart",
+        "previousContext": {
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "read",
+          "expectedTools": [
+            "view_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-13",
+    "language": "code-mixed",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Yes confirm, lekin quantity 3 kar do",
+        "previousContext": {
+          "pendingApproval": true,
+          "cartDishId": "D0001"
+        },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 3,
+          "expectedTools": [
+            "update_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-14",
+    "language": "code-mixed",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Approve only if under 300 lopala",
+        "previousContext": {
+          "pendingApproval": true
+        },
+        "expect": {
+          "intent": "read",
+          "isPureApproval": false,
+          "max_total": 300,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-15",
+    "language": "code-mixed",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Something sweet and refreshing under 300 chahiye",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Desserts",
+          "max_total": 300,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      },
+      {
+        "text": "Same budget lo North Indian chupinchu",
+        "previousContext": {
+          "constraints": {
+            "max_total": 300
+          }
+        },
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "max_total": 300,
+          "expectedTools": [
+            "search_restaurants"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      },
+      {
+        "text": "Second one select karo",
+        "previousContext": {
+          "candidates": [
+            {
+              "id": "D0001",
+              "name": "Mysore Masala Dosa",
+              "restaurantName": "Udupi Sagar",
+              "pricePaise": 18000
+            },
+            {
+              "id": "D0002",
+              "name": "Paneer Butter Masala",
+              "restaurantName": "Spice Route",
+              "pricePaise": 26000
+            },
+            {
+              "id": "D0003",
+              "name": "Veg Dum Biryani",
+              "restaurantName": "Biryani House",
+              "pricePaise": 29000
+            }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": [
+            "add_to_cart"
+          ],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "910a-cm-16",
+    "language": "code-mixed",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Mera order track cheyyi",
+        "previousContext": {
+          "hasActiveOrder": true
+        },
+        "expect": {
+          "intent": "track",
+          "expectedTools": [
+            "track_order"
+          ],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  }
+]

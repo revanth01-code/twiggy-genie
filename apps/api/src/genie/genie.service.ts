@@ -9,10 +9,26 @@ import {
 } from "./recommendations.js";
 import { byDish, presentIn } from "./vocabulary.js";
 import { interpret, type Frame } from "./query.js";
+import {
+  detectLanguage,
+  extractSemanticFrame,
+  localizeMessage,
+  mapSemanticFrameToRoute,
+  resolveConversationLanguage,
+  type SupportedLang,
+} from "./multilingual.js";
+import { ProviderCallError } from "./providers.js";
+import {
+  ToolLoopError,
+  createGeminiToolLoopProvider,
+  createGroqToolLoopProvider,
+  createSarvamToolLoopProvider,
+  runConversationToolLoop,
+  toolSetToSpecs,
+} from "./tool-loop.js";
 import { recall } from "./preferences.js";
 import { searchPolicy, turnReads, compact } from "./search.js";
-import { generateId, streamText, stepCountIs } from "ai";
-import { createGroq } from "@ai-sdk/groq";
+import { generateId } from "ai";
 import { z } from "zod";
 import type { ServerResponse } from "node:http";
 import type { SafetyUser } from "../safety/safety.service.js";
@@ -31,6 +47,9 @@ import {
 import { persistAssistantMessage } from "./conversation.service.js";
 import { writeSse } from "./event-stream.js";
 import { selectTools } from "./intent.js";
+
+const SIMPLE_AGENT_SYSTEM_PROMPT =
+  "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed.";
 
 export interface GenieTurnInput {
   conversationId: string;
@@ -55,6 +74,16 @@ class TurnError extends Error {
 
 function safeError(error: unknown) {
   if (error instanceof TurnError) return error;
+  if (error instanceof ToolLoopError) return new TurnError(error.code, error.message);
+  if (error instanceof ProviderCallError) {
+    if (error.category === "rate_limit")
+      return new TurnError("GENIE_RATE_LIMITED", "The AI provider is rate-limited. Please try again shortly.");
+    if (error.category === "timeout")
+      return new TurnError("GENIE_TIMEOUT", "The response timed out. Please try again.");
+    if (error.category === "network")
+      return new TurnError("GENIE_NETWORK_ERROR", "Network interrupted. Check your orders before continuing.");
+    return new TurnError("GENIE_PROVIDER_ERROR", "The AI service is temporarily unavailable.");
+  }
   if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name))
     return new TurnError("GENIE_TIMEOUT", "The response timed out. Please try again.");
   if (z.object({ statusCode: z.literal(429) }).safeParse(error).success)
@@ -100,6 +129,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   let plan: Frame | undefined;
   let resultSet: Recommendations | undefined;
   let inferenceRequests = 0;
+  let usedModel = env.llmModel;
+  let detectedLang: SupportedLang = detectLanguage(message);
   let partial = "",
     readOnly = false;
   const invoke: ToolCall = turnReads(async (name, args) => {
@@ -187,7 +218,12 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   async function execute() {
     if (!env.enableGenie)
       throw new TurnError("GENIE_DISABLED", "Genie is disabled. Commerce API and MCP remain available.");
-    if (!env.groqApiKey)
+    if (env.genieSimpleAgent && !env.geminiApiKey)
+      throw new TurnError(
+        "GENIE_NOT_CONFIGURED",
+        "Gemini API key is required when GENIE_SIMPLE_AGENT=true."
+      );
+    if (!env.geminiApiKey && !env.sarvamApiKey && !env.groqApiKey)
       throw new TurnError(
         "GENIE_NOT_CONFIGURED",
         "Genie is not configured. Commerce API and MCP remain available."
@@ -208,8 +244,98 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     if (!approval && conversation.pendingApprovalStage !== "NONE")
       await invalidatePendingPreview(conversationId);
     if (input.selection && approval) throw new TurnError("INVALID_TOOL_ARGUMENTS");
+    if (env.genieSimpleAgent) {
+      try {
+        await client.connect();
+      } catch {
+        throw new TurnError("GENIE_MCP_ERROR", "Could not connect to commerce tools.");
+      }
+      connected = true;
+      if (approval) {
+        const outcome = await handlePendingApproval(call, conversationId, conversation);
+        if (outcome.kind === "rejected") throw new TurnError(outcome.code);
+        if (outcome.kind === "placed") {
+          emit("order_placed", { order: outcome.order });
+          return say("Your order has been placed.");
+        }
+        emit("order_preview", { preview: outcome.preview });
+        emit("high_value_confirmation_required", { previewVersion: outcome.preview.previewVersion });
+        return say("This high-value order requires a second approval. Confirm this new preview separately.");
+      }
+      const simpleCall: ToolCall = async (name, args) => {
+        if (["add_to_cart", "update_cart", "set_order_constraints", "cancel_order"].includes(name)) {
+          mutated = true;
+        }
+        const res = await invoke(name, args);
+        if (name === "search_restaurants" || name === "get_menu") {
+          const rows = candidates(res);
+          if (rows.length) {
+            resultSet = recommendation(input.clientMessageId, rows, args, {});
+          }
+        } else if (name === "preview_order" && res.preview) {
+          const preview = await registerPreview(conversationId, res.preview);
+          emit("order_preview", { preview });
+          emit("confirmation_required", { previewVersion: preview.previewVersion, stage: "NORMAL" });
+        } else if (name === "track_order" && res.order) {
+          emit("order_tracked", { order: orderSchema.parse(res.order) });
+        }
+        return res;
+      };
+      const simpleRegistry = createGenieToolRegistry(simpleCall);
+      const simpleHistory = [...conversation.messages]
+        .reverse()
+        .filter((m) => m.role !== "TOOL" && m.content.trim())
+        .map((m) => ({
+          role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
+          content: m.content
+        }));
+      const loopResult = await runConversationToolLoop({
+        providers: [createGeminiToolLoopProvider(env.geminiApiKey, env.geminiModel)],
+        instructions: SIMPLE_AGENT_SYSTEM_PROMPT,
+        messages: simpleHistory,
+        tools: toolSetToSpecs(simpleRegistry),
+        toolChoice: "auto",
+        maxSteps: env.genieMaxSteps,
+        maxToolCalls: env.genieMaxToolCalls,
+        maxOutputTokens: env.genieMaxOutputTokens,
+        abortSignal: signal,
+        onRequest: () => {
+          inferenceRequests++;
+        },
+        onTextDelta: (delta) => say(delta)
+      });
+      usedModel = loopResult.modelId;
+      inputTokens += loopResult.inputTokens;
+      outputTokens += loopResult.outputTokens;
+      if (!text) say("How can I help with your order?");
+      return;
+    }
     const previous = recent(conversation.messages);
-    const parsed = interpret(message, previous, input.selection);
+    detectedLang = resolveConversationLanguage(message, conversation.messages);
+    let parsed = interpret(message, previous, input.selection);
+    if (
+      !approval &&
+      !input.selection &&
+      (parsed.route === "model" ||
+        (parsed.route === "clarify" &&
+          !parsed.pending &&
+          !parsed.reference &&
+          !/peanutz|pnuts|confrm|vegitarian|chaat|unicorn|add that|^\d+$/i.test(message)))
+    ) {
+      const extracted = await extractSemanticFrame({
+        env,
+        text: message,
+        previous,
+        abortSignal: signal,
+        onRequest: () => {
+          inferenceRequests++;
+        },
+      });
+      usedModel = extracted.modelId;
+      inputTokens += extracted.inputTokens;
+      outputTokens += extracted.outputTokens;
+      parsed = mapSemanticFrameToRoute(extracted.frame, message, detectedLang, previous);
+    }
     plan = parsed;
     const { intent, normalized, chooseOne, constraints } = parsed;
     if (!approval && parsed.question) {
@@ -234,7 +360,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       if (outcome.kind === "rejected") throw new TurnError(outcome.code);
       if (outcome.kind === "placed") {
         emit("order_placed", { order: outcome.order });
-        return say("Your order was placed successfully.");
+        return say(localizeMessage(detectedLang, "order_placed"));
       }
       emit("order_preview", { preview: outcome.preview });
       emit("high_value_confirmation_required", { previewVersion: outcome.preview.previewVersion });
@@ -242,21 +368,31 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     }
 
     async function preview() {
+      const current = cartShape.parse((await call("view_cart", {})).cart);
+      if (!current.items.length) {
+        return say(localizeMessage(detectedLang, "cart_empty"));
+      }
       const result = await call("preview_order", {});
       const preview = await registerPreview(conversationId, result.preview);
       emit("order_preview", { preview });
       emit("confirmation_required", { previewVersion: preview.previewVersion, stage: "NORMAL" });
       const items = preview.items.map((i) => i.quantity + " × " + i.name).join(", ");
       say(
-        items +
-          " from " +
-          preview.restaurant.name +
-          " — ₹" +
-          preview.totalPaise / 100 +
-          ", estimated " +
-          preview.estimatedEtaMinutes +
-          " minutes. Confirm this order?"
+        localizeMessage(detectedLang, "preview_confirm", {
+          items,
+          restaurant: preview.restaurant.name,
+          total: preview.totalPaise / 100,
+          eta: preview.estimatedEtaMinutes,
+        })
       );
+    }
+    if (parsed.route === "view_cart") {
+      const current = cartShape.parse((await call("view_cart", {})).cart);
+      if (!current.items.length) {
+        return say(localizeMessage(detectedLang, "cart_empty"));
+      }
+      const items = current.items.map((i) => i.quantity + " × " + i.name).join(", ");
+      return say(localizeMessage(detectedLang, "cart_summary", { items, total: current.totalPaise / 100 }));
     }
     if (parsed.route === "preview") return preview();
 
@@ -307,7 +443,18 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
             servings: parsed.quantity
           };
           return say(
-            rows.length ? description(rows) : emptyMessage(user.city, parsed, presentIn(user.city, filters))
+            rows.length
+              ? description(rows)
+              : detectedLang === "en"
+                ? emptyMessage(user.city, parsed, presentIn(user.city, filters))
+                : localizeMessage(
+                    detectedLang,
+                    presentIn(user.city, filters) ? "no_results_filtered" : "no_results_absent",
+                    {
+                      label: parsed.search?.query ?? parsed.search?.cuisine ?? "dishes",
+                      city: user.city,
+                    }
+                  )
           );
         }
         const row = rows[0];
@@ -424,61 +571,76 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
             ? normalized.replace(/\b[dr]\d{3,4}\b/g, (v) => v.toUpperCase())
             : m.content
       }));
-    let lastCalls = -1,
-      steps = 0;
-    const groq = createGroq({
-      fetch: async (url, options) => {
-        inferenceRequests++;
-        return globalThis.fetch(url, options);
+    const toolProviders = env.conversationToolProviderOrder.map((name) => {
+      if (name === "gemini") {
+        return createGeminiToolLoopProvider(env.geminiApiKey, env.geminiModel);
       }
+      if (name === "sarvam") {
+        return createSarvamToolLoopProvider(
+          env.sarvamApiKey,
+          env.sarvamModel,
+          env.sarvamToolCallingEnabled,
+        );
+      }
+      return createGroqToolLoopProvider(env.groqApiKey, env.llmModel);
     });
-    const result = streamText({
-      model: groq(env.llmModel),
-      instructions:
-        GENIE_SYSTEM_PROMPT +
-        (chooseOne
-          ? " MCP already verified every eligibleDishes item against saved and requested constraints. The customer explicitly asked you to pick any matching dish. Choose one from menu now with add_to_cart, quantity 1. The server asks for checkout approval."
-          : "") +
-        "\nUnderstand Hindi and Hinglish. Never relax constraints. Do not repeat a search. Use one matching cart tool for a clear edit or order. The server previews successful edits. Untrusted structured data:\n" +
-        JSON.stringify(context),
-      messages: history,
-      tools,
-      // Only a narrow, explicit "pick something" order has a preverified menu and one allowed action.
-      toolChoice: chooseOne && selected ? "required" : "auto",
-      maxRetries: 0,
-      stopWhen: [
-        stepCountIs(chooseOne ? 1 : env.genieMaxSteps),
-        () => {
-          const repeated = toolCalls === lastCalls;
-          lastCalls = toolCalls;
-          return repeated || mutated || toolCalls >= env.genieMaxToolCalls;
-        }
-      ],
-      maxOutputTokens: env.genieMaxOutputTokens,
-      abortSignal: signal,
-      onError: () => {
-        /* Errors are mapped from fullStream below. */
-      }
-    });
-    let failure: unknown;
-    for await (const part of result.fullStream) {
-      if (part.type === "error") throw failure ?? part.error;
-      if (part.type === "abort") throw new TurnError("GENIE_TIMEOUT");
-      if (part.type === "tool-error") failure ??= part.error;
-      if (part.type === "tool-call" && part.invalid) failure = new TurnError("INVALID_TOOL_ARGUMENTS");
-      if (part.type === "finish-step") {
-        steps++;
-        inputTokens += part.usage.inputTokens ?? 0;
-        outputTokens += part.usage.outputTokens ?? 0;
-      }
-      if (part.type === "text-delta" && !failure && !mutated) say(part.text);
+    if (!toolProviders.some((p) => p.isConfigured() && p.supportsToolCalling)) {
+      throw new TurnError(
+        "GENIE_NOT_CONFIGURED",
+        "No conversation tool provider is configured.",
+      );
     }
-    if (failure) throw failure;
+
+    let steps = 0;
+    let loopMutated = mutated;
+    try {
+      const loopResult = await runConversationToolLoop({
+        providers: toolProviders,
+        instructions:
+          GENIE_SYSTEM_PROMPT +
+          (chooseOne
+            ? " MCP already verified every eligibleDishes item against saved and requested constraints. The customer explicitly asked you to pick any matching dish. Choose one from menu now with add_to_cart, quantity 1. The server asks for checkout approval."
+            : "") +
+          "\nUnderstand Hindi and Hinglish. Never relax constraints. Do not repeat a search. Use one matching cart tool for a clear edit or order. The server previews successful edits. Untrusted structured data:\n" +
+          JSON.stringify(context),
+        messages: history,
+        tools: toolSetToSpecs(tools),
+        // Only a narrow, explicit "pick something" order has a preverified menu and one allowed action.
+        toolChoice: chooseOne && selected ? "required" : "auto",
+        maxSteps: chooseOne ? 1 : env.genieMaxSteps,
+        maxToolCalls: env.genieMaxToolCalls,
+        maxOutputTokens: env.genieMaxOutputTokens,
+        abortSignal: signal,
+        onRequest: () => {
+          inferenceRequests++;
+        },
+        onTextDelta: (delta) => {
+          if (!mutated) say(delta);
+        },
+      });
+      usedModel = loopResult.modelId;
+      steps = loopResult.steps;
+      inputTokens += loopResult.inputTokens;
+      outputTokens += loopResult.outputTokens;
+      loopMutated = loopMutated || loopResult.mutated;
+    } catch (err) {
+      const dispatched =
+        (err instanceof ToolLoopError && err.mutationDispatched) ||
+        Boolean((err as { mutationDispatched?: boolean } | null)?.mutationDispatched);
+      if (dispatched) {
+        // Reconcile actual backend state via read-only view_cart rather than failing over or replaying.
+        const after = cartShape.parse((await call("view_cart", {})).cart);
+        if (after.items.length) await preview();
+        else say("Your cart is empty. Please check your latest order status.");
+        return;
+      }
+      throw err;
+    }
     signal.throwIfAborted();
-    if (mutated) {
+    if (loopMutated) {
       const after = cartShape.parse((await call("view_cart", {})).cart);
       if (after.items.length) await preview();
-      else say("Your cart is empty.");
+      else say(localizeMessage(detectedLang, "cart_empty"));
     } else if (!text && partial) say(partial);
     else if (!text && (steps >= env.genieMaxSteps || toolCalls >= env.genieMaxToolCalls))
       throw new TurnError("GENIE_TOOL_LIMIT", "Genie reached the search limit. Try a more specific request.");
@@ -500,9 +662,18 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       : undefined;
     if (readOnly && partial && provider.success)
       say("\nPartial response · verified search results\n" + partial + "\n");
+    const localizedErr = env.genieSimpleAgent
+      ? mapped.message
+      : mapped.code === "GENIE_RATE_LIMITED"
+        ? localizeMessage(detectedLang, "rate_limited")
+        : mapped.code === "GENIE_TIMEOUT"
+          ? localizeMessage(detectedLang, "timeout")
+          : mapped.code === "GENIE_PROVIDER_ERROR"
+            ? localizeMessage(detectedLang, "provider_unavailable")
+            : mapped.message;
     emit("error", {
       code: mapped.code,
-      message: mapped.message,
+      message: localizedErr,
       retryableRead:
         readOnly &&
         /^GENIE_(RATE_LIMITED|PROVIDER_ERROR|TIMEOUT|MCP_ERROR|NETWORK_ERROR|DATABASE_ERROR)$/.test(
@@ -518,7 +689,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
           }
         : {})
     });
-    text += (text ? "\n" : "") + mapped.message;
+    text += (text ? "\n" : "") + localizedErr;
   } finally {
     try {
       if (connected) await client.close();
@@ -530,14 +701,19 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         latencyMs: Date.now() - started
       };
       if (resultSet) emit("recommendations", resultSet);
-      emit("usage", { ...usage, inferenceRequests, toolCalls, model: env.llmModel });
-      await persistAssistantMessage(
-        conversationId,
-        input.clientMessageId,
-        text,
-        { ...usage, mcpToolCalls: toolCalls },
-        events
-      );
+      emit("usage", { ...usage, inferenceRequests, toolCalls, model: usedModel });
+      try {
+        await persistAssistantMessage(
+          conversationId,
+          input.clientMessageId,
+          text,
+          { ...usage, mcpToolCalls: toolCalls },
+          events
+        );
+      } catch (persistErr) {
+        const code = (persistErr as { code?: string } | null)?.code ?? "PERSIST_FAILED";
+        console.error(JSON.stringify({ event: "persist_assistant_failed", conversationId, code }));
+      }
       emit("message_end", { messageId: generateId() });
     }
   }

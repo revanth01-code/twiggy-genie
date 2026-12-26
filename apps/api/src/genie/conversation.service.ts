@@ -105,6 +105,15 @@ export function publicConversation(row: Awaited<ReturnType<typeof getConversatio
     turnInProgress: Boolean(row.activeTurnId && row.turnStartedAt && Date.now() - row.turnStartedAt.getTime() < 120_000) };
 }
 
+function isTransientDbError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  if (code && ["P1001", "P1002", "P1017", "P2024"].includes(code)) return true;
+  if (error instanceof Error && /closed the connection|connection|ECONNRESET|ETIMEDOUT/i.test(error.message)) {
+    return true;
+  }
+  return false;
+}
+
 export async function persistAssistantMessage(
   conversationId: string,
   clientMessageId: string,
@@ -118,30 +127,57 @@ export async function persistAssistantMessage(
   },
   structuredEvents: unknown
 ) {
-  const start=performance.now();
-  await prisma.$transaction([
-    prisma.genieMessage.create({
-      data: {
-        conversationId,
-        role: "ASSISTANT",
-        content,
-        structuredEvents: structuredEvents as object,
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        totalTokens: usage.totalTokens,
-        mcpToolCalls: usage.mcpToolCalls,
-        latencyMs: usage.latencyMs
-      }
-    }),
-    prisma.genieConversation.update({
-      where: { id: conversationId, activeTurnId: clientMessageId },
-      data: {
-        activeTurnId: null,
-        turnStartedAt: null,
-        updatedAt: new Date()
-      }
-    })
-  ]);
-  if(process.env.MCP_QUERY_TIMING==="true")console.info("timing persist",Math.round(performance.now()-start));
+  const start = performance.now();
+  const runWrite = () =>
+    prisma.$transaction([
+      prisma.genieMessage.create({
+        data: {
+          conversationId,
+          role: "ASSISTANT",
+          content,
+          structuredEvents: structuredEvents as object,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          totalTokens: usage.totalTokens,
+          mcpToolCalls: usage.mcpToolCalls,
+          latencyMs: usage.latencyMs
+        }
+      }),
+      prisma.genieConversation.update({
+        where: { id: conversationId, activeTurnId: clientMessageId },
+        data: {
+          activeTurnId: null,
+          turnStartedAt: null,
+          updatedAt: new Date()
+        }
+      })
+    ]);
+
+  try {
+    await runWrite();
+  } catch (err) {
+    if (!isTransientDbError(err)) {
+      await prisma.genieConversation
+        .updateMany({
+          where: { id: conversationId, activeTurnId: clientMessageId },
+          data: { activeTurnId: null, turnStartedAt: null }
+        })
+        .catch(() => {});
+      throw err;
+    }
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      await runWrite();
+    } catch (retryErr) {
+      await prisma.genieConversation
+        .updateMany({
+          where: { id: conversationId, activeTurnId: clientMessageId },
+          data: { activeTurnId: null, turnStartedAt: null }
+        })
+        .catch(() => {});
+      throw retryErr;
+    }
+  }
+  if (process.env.MCP_QUERY_TIMING === "true") console.info("timing persist", Math.round(performance.now() - start));
 }
 

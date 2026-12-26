@@ -32,8 +32,29 @@ export const genieEventSchema = z.discriminatedUnion("event", [
 ]);
 
 export function isPureApproval(message: string): boolean {
-  const normalized = message.trim().toLowerCase().replace(/[.!]+$/, "");
-  if (!["yes, place the order", "yes place the order", "yes", "y", "confirm", "place the order", "place order", "go ahead", "approve", "order confirm kar do", "ऑर्डर कन्फर्म कर दो"].includes(normalized)) {
+  const normalized = message.trim().toLowerCase().replace(/[.!।]+$/, "");
+  if (
+    ![
+      "yes, place the order",
+      "yes place the order",
+      "yes",
+      "y",
+      "confirm",
+      "place the order",
+      "place order",
+      "go ahead",
+      "approve",
+      "order confirm kar do",
+      "ऑर्डर कन्फर्म कर दो",
+      "haan order confirm kar do",
+      "అవును ఆర్డర్ కన్ఫర్మ్ చేయి",
+      "sare order confirm cheyyi",
+      "ok yes confirm cheyyi",
+      "ஆமாம் ஆர்டர் கன்ஃபர்ம் பண்ணு",
+      "ಹೌದು ಆರ್ಡರ್ ಕನ್ಫರ್ಮ್ ಮಾಡು",
+      "അതെ ഓർഡർ കൺഫേം ചെയ്യൂ",
+    ].includes(normalized)
+  ) {
     return false;
   }
   return true;

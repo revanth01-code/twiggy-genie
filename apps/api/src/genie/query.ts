@@ -7,6 +7,12 @@ import {
 } from "@twiggy/shared";
 import { constraintsSchema, intersect } from "../safety/limits.js";
 import { selectionVerb, turnIntent } from "./intent.js";
+import {
+  extractMultilingualQuantityEdit,
+  hasModifiedApprovalCue,
+  isCartViewRequest,
+  normalizeMultilingualText,
+} from "./multilingual.js";
 
 import { cuisines, terms, branches, byDish, byRestaurant, restaurants } from "./vocabulary.js";
 import { allergenAliases } from "@twiggy/shared";
@@ -155,7 +161,7 @@ const frame = z.object({
     "track",
     "clarify"
   ]),
-  route: z.enum(["search", "select", "memory", "order", "model", "clarify", "edit", "preview"]),
+  route: z.enum(["search", "select", "memory", "order", "model", "clarify", "edit", "preview", "view_cart"]),
   constraints: constraintsSchema,
   search: recommendationsSchema.shape.filters.optional(),
   dishId: selectionSchema.shape.dishId.optional(),
@@ -239,7 +245,11 @@ const clean = (s: string) =>
     .replace(/\s+/g, " ");
 function extractModifiers(normalized: string) {
   const parsed = constraintsSchema.safeParse(restrictions(normalized));
-  const stripped = normalized.replace(budget, " ").replace(duration, " ").replace(allergens, " ");
+  const stripped = normalized
+    .replace(budget, " ")
+    .replace(duration, " ")
+    .replace(allergens, " ")
+    .replace(/\b(?:keep\s+(?:the\s+)?)?(?:same|wahi|adhe)\s+budget\b/g, " ");
   if (
     !parsed.success ||
     /\b(?:under|within|budget|minutes?|mins?|inr|rs|rupees|hours?)\b|₹|\d[,.]\d/.test(stripped)
@@ -338,6 +348,7 @@ function discoverySlot(text: string, prior?: Recommendations): DiscoverySlot | u
     if (!kind && /^for /.test(phrase) && n >= 1 && n <= 20 && prior) return { text: "for " + n };
     return { text, ambiguous: true };
   }
+  if (/\b(?:same|wahi|adhe)\s+budget\b/.test(phrase)) return;
   const missing = phrase.match(
     /(?:^|\s)((?:under|below|up to|(?:my )?budget(?: is| of)?|within|for)(?: (?:unclear|unknown|unsure|₹|rs\.?|minutes?|mins?|servings?))?)$/
   );
@@ -355,6 +366,7 @@ export function interpret(
   selection?: z.infer<typeof selectionSchema>
 ): Frame {
   let normalized = translate(raw);
+  const mlNorm = normalizeMultilingualText(raw);
   const intent = turnIntent(normalized);
   const build = (route: Frame["route"], evidence: string, extra: Partial<Frame> = {}) =>
     frame.parse({
@@ -385,6 +397,35 @@ export function interpret(
       reference: selection.source,
       dishId: selection.dishId,
       constraints: constraintsSchema.parse(previous.constraints)
+    });
+  }
+  if (isCartViewRequest(raw)) {
+    return build("view_cart", "multilingual view cart", {
+      intent: "read",
+      explicitAction: false
+    });
+  }
+  if (hasModifiedApprovalCue(raw)) {
+    const mlText = mlNorm.normalized;
+    if (/\b(?:clear|empty|khali)\b|காலி|ಖಾಲಿ|ഒഴിവാക്കൂ/.test(mlText)) {
+      return build("model", "modified approval clear", {
+        intent: "clear",
+        explicitAction: true
+      });
+    }
+    const qty = extractMultilingualQuantityEdit(mlText);
+    if (qty !== undefined) {
+      return build("edit", "modified approval quantity", {
+        intent: "set_quantity",
+        quantity: qty,
+        explicitAction: true
+      });
+    }
+    const parsedLimits = constraintsSchema.safeParse(restrictions(mlText));
+    return build("search", "modified approval constraint", {
+      intent: "read",
+      explicitAction: false,
+      constraints: parsedLimits.success ? parsedLimits.data : {}
     });
   }
   if (intent === "cancel" || intent === "track") {
@@ -420,7 +461,27 @@ export function interpret(
   const modifiers = extractModifiers(normalized);
   if (typeof modifiers === "string") return ask(modifiers);
   const { limits, stripped } = modifiers;
+  if (mlNorm.detectedLang !== "en") {
+    const mlConstraints = constraintsSchema.safeParse(restrictions(mlNorm.normalized));
+    if (mlConstraints.success) {
+      Object.assign(limits, mlConstraints.data);
+    }
+    if (/\b(?:same budget|wahi budget|adhe budget)\b/.test(mlNorm.normalized) && previous?.constraints) {
+      const prevParsed = constraintsSchema.safeParse(previous.constraints);
+      if (prevParsed.success && prevParsed.data.max_total !== undefined && limits.max_total === undefined) {
+        limits.max_total = prevParsed.data.max_total;
+      }
+    }
+  }
   if (intent === "clarify") return ask("Which dish would you like me to add or change?");
+  if (
+    intent === "read" &&
+    /^(?:please\s+)?(?:view|show|check|open|see|what(?:'s| is)(?: in)?)\s+(?:my\s+|the\s+)?cart(?:\s+please)?[.?!]*$/i.test(
+      normalized
+    )
+  ) {
+    return build("view_cart", "explicit view cart");
+  }
   if (intent === "preview")
     return Object.keys(limits).length
       ? ask("Which cart changes should I make before checkout?")
@@ -441,6 +502,14 @@ export function interpret(
     return build("memory", "delivered history", {
       memory: intent === "add" ? "reorder" : memory,
       constraints: limits
+    });
+  }
+  const mlQtyEdit = extractMultilingualQuantityEdit(mlNorm.normalized);
+  if (mlQtyEdit !== undefined && (intent === "set_quantity" || mlNorm.detectedLang !== "en" || /\bplates?\b/i.test(normalized))) {
+    return build("edit", "multilingual cart quantity", {
+      intent: "set_quantity",
+      quantity: mlQtyEdit,
+      explicitAction: true
     });
   }
   if (intent === "set_quantity") {
@@ -596,7 +665,8 @@ export function interpret(
     /^[a-z ]+$/.test(main) &&
     main.split(" ").length <= 2 &&
     !/[?]/.test(normalized) &&
-    !/\b(?:find|show|recommend|suggest|cart|menu|order|hungry|help|hello|hi)\b/.test(normalized)
+    !/\b(?:find|show|recommend|suggest|cart|menu|order|hungry|help|hello|hi)\b/.test(normalized) &&
+    !(previous && /\b(?:same|earlier|previous|budget|those|these|them)\b/.test(normalized))
   )
     return ask(
       restaurants.some((n) => n.toLowerCase().startsWith(main + " "))

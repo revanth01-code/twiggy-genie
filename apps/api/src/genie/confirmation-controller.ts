@@ -11,8 +11,23 @@ export function hashPreviewValue(value: unknown): string {
 
 export { isPureApproval } from "@twiggy/shared";
 
+const MODIFICATION_CUES = [
+  "two", "three", "four", "five", "1", "2", "3", "4", "5",
+  "swap", "change", "replace", "remove", "cancel", "budget", "address",
+  "diet", "allergen", "quantity", "less spicy", "spicier",
+  "but", "only if", "unless", "except", "instead",
+  "lekin", "par", "magar", "mat", "nahi", "kar do", "ke andar",
+  "kani", "kaani", "vaddu", "kadu", "lopala", "cheyyi",
+  "लेकिन", "पर", "मत", "नहीं", "बदल", "मात्रा",
+  "కానీ", "వద్దు", "కాదు", "మార్చు",
+  "ஆனால்", "வேண்டாம்", "ஆக்கு",
+  "ಆದರೆ", "ಬೇಡ", "ಮಾಡಿ",
+  "പക്ഷെ", "വേണ്ട", "ആക്കൂ",
+];
+
 export function approvalIncludesModification(message: string): boolean {
-  return /\b(two|three|four|five|1|2|3|4|5|swap|change|replace|remove|cancel|budget|address|diet|allergen|quantity|less spicy|spicier)\b/i.test(message);
+  const lower = message.trim().toLowerCase();
+  return MODIFICATION_CUES.some((cue) => lower.includes(cue));
 }
 
 export async function invalidatePendingPreview(conversationId: string): Promise<void> {

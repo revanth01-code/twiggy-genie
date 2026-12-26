@@ -1,0 +1,216 @@
+[
+  {
+    "id": "ho910b-en-01",
+    "language": "en",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Yes, but change quantity to three",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "en" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-en-02",
+    "language": "en",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Show my cart",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "en" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-hi-01",
+    "language": "hi",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "बिना मूंगफली के जैन खाना 350 के अंदर",
+        "expect": { "intent": "read", "diet": "jain", "excluded_allergens": ["peanut"], "max_total": 350, "expectedTools": ["search_restaurants"], "responseLanguage": "hi" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-hi-02",
+    "language": "hi",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "मेरा कार्ट दिखाओ",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "hi" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-hil-01",
+    "language": "hi-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Haan, par quantity 3 kar do",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "hi-Latn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-hil-02",
+    "language": "hi-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Wahi budget mein veg food dikhao",
+        "previousContext": { "constraints": { "max_total": 400 } },
+        "expect": { "intent": "read", "diet": "veg", "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "hi-Latn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-te-01",
+    "language": "te",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "పల్లీలు లేకుండా జైన్ ఫుడ్ 400 లోపల",
+        "expect": { "intent": "read", "diet": "jain", "excluded_allergens": ["peanut"], "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "te" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-te-02",
+    "language": "te",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "నా కార్ట్ చూపించు",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "te" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-tel-01",
+    "language": "te-Latn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Sare kani rendu plates cheyyi",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "te-Latn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-tel-02",
+    "language": "te-Latn",
+    "category": "followup",
+    "turns": [
+      {
+        "text": "Adhe budget lo veg tiffins chupinchu",
+        "previousContext": { "constraints": { "max_total": 350 } },
+        "expect": { "intent": "read", "diet": "veg", "max_total": 350, "expectedTools": ["search_restaurants"], "responseLanguage": "te-Latn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-ta-01",
+    "language": "ta",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "என் கார்ட் காட்டு",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "ta" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-ta-02",
+    "language": "ta",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "சரி ஆனால் அளவை இரண்டு ஆக்கு",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "ta" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-kn-01",
+    "language": "kn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "ನನ್ನ ಕಾರ್ಟ್ ತೋರಿಸಿ",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "kn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-kn-02",
+    "language": "kn",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "ಸರಿ ಆದರೆ ಎರಡು ಪ್ಲೇಟ್ ಮಾಡಿ",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "kn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-ml-01",
+    "language": "ml",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "എന്റെ കാർട്ട് കാണിക്കൂ",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "ml" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-ml-02",
+    "language": "ml",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "ശരി പക്ഷെ രണ്ട് പ്ലേറ്റ് ആക്കൂ",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "ml" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-cm-01",
+    "language": "code-mixed",
+    "category": "modified_approval",
+    "turns": [
+      {
+        "text": "Yes confirm, lekin quantity 3 kar do",
+        "previousContext": { "pendingApproval": true, "cartDishId": "D0001" },
+        "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "hi-Latn" }
+      }
+    ]
+  },
+  {
+    "id": "ho910b-cm-02",
+    "language": "code-mixed",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "Cart check karo, show my cart",
+        "previousContext": { "cartDishId": "D0001" },
+        "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "hi-Latn" }
+      }
+    ]
+  }
+]

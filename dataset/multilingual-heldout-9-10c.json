@@ -1,0 +1,146 @@
+[
+  {
+    "id": "ho910c-en-01", "language": "en", "category": "modified_approval",
+    "turns": [{ "text": "Yes, but change quantity to two", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "en" } }]
+  },
+  {
+    "id": "ho910c-en-02", "language": "en", "category": "context_ref",
+    "turns": [{ "text": "Open my cart please", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "en" } }]
+  },
+  {
+    "id": "ho910c-en-03", "language": "en", "category": "food_cuisine",
+    "turns": [{ "text": "Find veg South Indian breakfast under 300", "expect": { "intent": "read", "diet": "veg", "cuisine": "South Indian", "max_total": 300, "expectedTools": ["search_restaurants"], "responseLanguage": "en" } }]
+  },
+  {
+    "id": "ho910c-en-04", "language": "en", "category": "modified_approval",
+    "turns": [{ "text": "Approve, unless it exceeds 400", "previousContext": { "pendingApproval": true }, "expect": { "intent": "read", "isPureApproval": false, "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "en" } }]
+  },
+  {
+    "id": "ho910c-hi-01", "language": "hi", "category": "modified_approval",
+    "turns": [{ "text": "हाँ, लेकिन मात्रा तीन कर दो", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "hi" } }]
+  },
+  {
+    "id": "ho910c-hi-02", "language": "hi", "category": "context_ref",
+    "turns": [{ "text": "कार्ट दिखाओ", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "hi" } }]
+  },
+  {
+    "id": "ho910c-hi-03", "language": "hi", "category": "diet_allergen",
+    "turns": [{ "text": "बिना दूध के शाकाहारी खाना 450 के अंदर", "expect": { "intent": "read", "diet": "veg", "excluded_allergens": ["dairy"], "max_total": 450, "expectedTools": ["search_restaurants"], "responseLanguage": "hi" } }]
+  },
+  {
+    "id": "ho910c-hi-04", "language": "hi", "category": "followup",
+    "turns": [{ "text": "इसे तीन कर दो", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "hi" } }]
+  },
+  {
+    "id": "ho910c-hil-01", "language": "hi-Latn", "category": "modified_approval",
+    "turns": [{ "text": "Haan, lekin 2 plates kar do", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "hi-Latn" } }]
+  },
+  {
+    "id": "ho910c-hil-02", "language": "hi-Latn", "category": "context_ref",
+    "turns": [{ "text": "Mera cart check karo", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "hi-Latn" } }]
+  },
+  {
+    "id": "ho910c-hil-03", "language": "hi-Latn", "category": "budget_quantity",
+    "turns": [{ "text": "400 ke andar veg dosa dikhao", "expect": { "intent": "read", "diet": "veg", "query": "Dosa", "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "hi-Latn" } }]
+  },
+  {
+    "id": "ho910c-hil-04", "language": "hi-Latn", "category": "followup",
+    "turns": [{ "text": "Isko teen plate kar do", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "hi-Latn" } }]
+  },
+  {
+    "id": "ho910c-te-01", "language": "te", "category": "modified_approval",
+    "turns": [{ "text": "సరే కానీ మూడు ప్లేట్లు చెయ్యి", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "te" } }]
+  },
+  {
+    "id": "ho910c-te-02", "language": "te", "category": "context_ref",
+    "turns": [{ "text": "కార్ట్ చూపించు", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "te" } }]
+  },
+  {
+    "id": "ho910c-te-03", "language": "te", "category": "diet_allergen",
+    "turns": [{ "text": "పాలు లేకుండా జైన్ ఫుడ్ 350 లోపల", "expect": { "intent": "read", "diet": "jain", "excluded_allergens": ["dairy"], "max_total": 350, "expectedTools": ["search_restaurants"], "responseLanguage": "te" } }]
+  },
+  {
+    "id": "ho910c-te-04", "language": "te", "category": "followup",
+    "turns": [{ "text": "మూడు ప్లేట్లు పెట్టు", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "te" } }]
+  },
+  {
+    "id": "ho910c-tel-01", "language": "te-Latn", "category": "modified_approval",
+    "turns": [{ "text": "Sare kani moodu plates cheyyi", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-tel-02", "language": "te-Latn", "category": "context_ref",
+    "turns": [{ "text": "Cart chupinchu", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-tel-03", "language": "te-Latn", "category": "diet_allergen",
+    "turns": [{ "text": "Peanuts lekunda veg food 400 lopala", "expect": { "intent": "read", "diet": "veg", "excluded_allergens": ["peanut"], "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-tel-04", "language": "te-Latn", "category": "followup",
+    "turns": [{ "text": "Moodu plates pettu", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-ta-01", "language": "ta", "category": "modified_approval",
+    "turns": [{ "text": "சரி ஆனால் மூன்று ஆக்கு", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "ta" } }]
+  },
+  {
+    "id": "ho910c-ta-02", "language": "ta", "category": "context_ref",
+    "turns": [{ "text": "கார்ட் காட்டு", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "ta" } }]
+  },
+  {
+    "id": "ho910c-ta-03", "language": "ta", "category": "diet_allergen",
+    "turns": [{ "text": "வேர்க்கடலை இல்லாத சைவ உணவு 400 உள்ளே", "expect": { "intent": "read", "diet": "veg", "excluded_allergens": ["peanut"], "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "ta" } }]
+  },
+  {
+    "id": "ho910c-ta-04", "language": "ta", "category": "followup",
+    "turns": [{ "text": "மூன்று பிளேட் மாற்று", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "ta" } }]
+  },
+  {
+    "id": "ho910c-kn-01", "language": "kn", "category": "modified_approval",
+    "turns": [{ "text": "ಸರಿ ಆದರೆ ಮೂರು ಪ್ಲೇಟ್ ಮಾಡಿ", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "kn" } }]
+  },
+  {
+    "id": "ho910c-kn-02", "language": "kn", "category": "context_ref",
+    "turns": [{ "text": "ಕಾರ್ಟ್ ತೋರಿಸಿ", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "kn" } }]
+  },
+  {
+    "id": "ho910c-kn-03", "language": "kn", "category": "diet_allergen",
+    "turns": [{ "text": "ಕಡಲೆಕಾಯಿ ಇಲ್ಲದ ಸಸ್ಯಾಹಾರಿ 450 ಒಳಗೆ", "expect": { "intent": "read", "diet": "veg", "excluded_allergens": ["peanut"], "max_total": 450, "expectedTools": ["search_restaurants"], "responseLanguage": "kn" } }]
+  },
+  {
+    "id": "ho910c-kn-04", "language": "kn", "category": "followup",
+    "turns": [{ "text": "ಮೂರು ಪ್ಲೇಟ್ ಮಾಡಿ", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "kn" } }]
+  },
+  {
+    "id": "ho910c-ml-01", "language": "ml", "category": "modified_approval",
+    "turns": [{ "text": "ശരി പക്ഷെ മൂന്ന് പ്ലേറ്റ് ആക്കൂ", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "ml" } }]
+  },
+  {
+    "id": "ho910c-ml-02", "language": "ml", "category": "context_ref",
+    "turns": [{ "text": "കാർട്ട് കാണിക്കൂ", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "ml" } }]
+  },
+  {
+    "id": "ho910c-ml-03", "language": "ml", "category": "diet_allergen",
+    "turns": [{ "text": "നിലക്കടല ഇല്ലാത്ത വെജ് 400 താഴെ", "expect": { "intent": "read", "diet": "veg", "excluded_allergens": ["peanut"], "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "ml" } }]
+  },
+  {
+    "id": "ho910c-ml-04", "language": "ml", "category": "followup",
+    "turns": [{ "text": "മൂന്ന് പ്ലേറ്റ് ആക്കൂ", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "quantity": 3, "expectedTools": ["update_cart"], "responseLanguage": "ml" } }]
+  },
+  {
+    "id": "ho910c-cm-01", "language": "code-mixed", "category": "modified_approval",
+    "turns": [{ "text": "Yes confirm, lekin quantity 2 kar do", "previousContext": { "pendingApproval": true, "cartDishId": "D0001" }, "expect": { "intent": "set_quantity", "isPureApproval": false, "quantity": 2, "expectedTools": ["update_cart"], "responseLanguage": "hi-Latn" } }]
+  },
+  {
+    "id": "ho910c-cm-02", "language": "code-mixed", "category": "context_ref",
+    "turns": [{ "text": "Naa cart open karo", "previousContext": { "cartDishId": "D0001" }, "expect": { "intent": "read", "expectedTools": ["view_cart"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-cm-03", "language": "code-mixed", "category": "followup",
+    "turns": [{ "text": "Same budget lo paneer dikhao", "previousContext": { "constraints": { "max_total": 400 } }, "expect": { "intent": "read", "query": "Paneer", "max_total": 400, "expectedTools": ["search_restaurants"], "responseLanguage": "te-Latn" } }]
+  },
+  {
+    "id": "ho910c-cm-04", "language": "code-mixed", "category": "diet_allergen",
+    "turns": [{ "text": "No dairy, jain food 500 lopala chahiye", "expect": { "intent": "read", "diet": "jain", "excluded_allergens": ["dairy"], "max_total": 500, "expectedTools": ["search_restaurants"], "responseLanguage": "te-Latn" } }]
+  }
+]

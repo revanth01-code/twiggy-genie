@@ -130,8 +130,11 @@ test("profile, login, catalogue, cart editing, approval and history", async ({
   await expect(p.getByText("Asha Rao")).toHaveCount(0);
 });
 
-test("real Groq browser order", async ({ page: p }) => {
-  test.skip(process.env.LIVE_GROQ !== "true", "Opt-in live inference only");
+test("real AI browser order (Gemini primary)", async ({ page: p }) => {
+  test.skip(
+    process.env.LIVE_GENIE !== "true" && process.env.LIVE_GROQ !== "true",
+    "Opt-in live inference only",
+  );
   await account(p);
   await p.getByLabel("Message Genie").fill("");
   await p.evaluate(() => {
@@ -399,6 +402,7 @@ test("mobile recommendations, safe formatting and selection without consent", as
     0,
   );
   await fits(p);
+  await p.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("network profile for discovery, continuation and new chat", async ({
@@ -455,4 +459,5 @@ test("network profile for discovery, continuation and new chat", async ({
   await expect(p.locator(".welcome")).toBeVisible();
   await expect(p.getByLabel("Message Genie")).toBeEnabled();
   expect(reads).toEqual([]);
+  await p.unrouteAll({ behavior: "ignoreErrors" });
 });

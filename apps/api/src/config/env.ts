@@ -15,6 +15,14 @@ export interface Environment {
   simulatorDeliveredSeconds: number;
   groqApiKey: string | undefined;
   llmModel: string;
+  geminiApiKey: string | undefined;
+  geminiModel: string;
+  sarvamApiKey: string | undefined;
+  sarvamModel: string;
+  semanticProviderOrder: Array<"gemini" | "sarvam" | "groq">;
+  conversationToolProviderOrder: Array<"gemini" | "sarvam" | "groq">;
+  sarvamToolCallingEnabled: boolean;
+  genieSimpleAgent: boolean;
   enableGenie: boolean;
   genieMaxToolCalls: number;
   genieMaxSteps: number;
@@ -63,6 +71,14 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
       throw new Error("Simulator timings must be non-negative integers");
     }
   }
+  const parseProviderOrder = (raw: string): Array<"gemini" | "sarvam" | "groq"> =>
+    raw
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s): s is "gemini" | "sarvam" | "groq" =>
+        ["gemini", "sarvam", "groq"].includes(s),
+      );
+
   return {
     nodeEnv,
     port,
@@ -80,6 +96,20 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
     simulatorDeliveredSeconds,
     groqApiKey: overrides.GROQ_API_KEY,
     llmModel: overrides.LLM_MODEL ?? "openai/gpt-oss-20b",
+    geminiApiKey: overrides.GEMINI_API_KEY ?? overrides.GOOGLE_GENERATIVE_AI_API_KEY,
+    geminiModel: overrides.GEMINI_MODEL ?? "gemini-2.5-flash",
+    sarvamApiKey: overrides.SARVAM_API_KEY,
+    sarvamModel: overrides.SARVAM_MODEL ?? "sarvam-105b",
+    semanticProviderOrder: parseProviderOrder(
+      overrides.SEMANTIC_PROVIDER_ORDER ?? "gemini,sarvam,groq",
+    ),
+    conversationToolProviderOrder: parseProviderOrder(
+      overrides.CONVERSATION_TOOL_PROVIDER_ORDER ?? "gemini,groq",
+    ),
+    sarvamToolCallingEnabled:
+      (overrides.SARVAM_TOOL_CALLING_ENABLED ?? "false").toLowerCase() === "true",
+    genieSimpleAgent:
+      (overrides.GENIE_SIMPLE_AGENT ?? "false").toLowerCase() === "true",
     enableGenie: (overrides.ENABLE_GENIE ?? "false").toLowerCase() === "true",
     genieMaxToolCalls,
     genieMaxSteps,

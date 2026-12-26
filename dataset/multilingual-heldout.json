@@ -1,0 +1,486 @@
+[
+  {
+    "id": "ho-en-01",
+    "language": "en",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "no Chinese, South Indian under 350 within 25 minutes",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 350,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-en-02",
+    "language": "en",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "vegetarian food without soy or gluten under 400",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": ["soy", "gluten"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-en-03",
+    "language": "en",
+    "category": "checkout_guardrail",
+    "turns": [
+      {
+        "text": "yes, but make it two",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "en"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hi-01",
+    "language": "hi",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "बिना दूध और मूंगफली के जैन खाना ४५० के अंदर",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["dairy", "peanut"],
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hi-02",
+    "language": "hi",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "२० मिनट में पनीर टिक्का ३८० रुपये के अंदर",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer Tikka",
+          "max_total": 380,
+          "max_eta": 20,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hi-03",
+    "language": "hi",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "मुझे बिरयानी नहीं चाहिए",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "hi"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hiLatn-01",
+    "language": "hi-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "soy aur egg nahi chahiye, eggetarian nahi pure veg 400 ke andar",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": ["soy", "egg"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hiLatn-02",
+    "language": "hi-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "nahi North Indian nahi, Chinese dikhao 350 ke andar",
+        "expect": {
+          "intent": "read",
+          "cuisine": "Chinese",
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-hiLatn-03",
+    "language": "hi-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "doosra wala cart mein daalo",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0101", "name": "Dal Makhani", "restaurantName": "Tandoor Flame 1", "pricePaise": 24000 },
+            { "id": "D0102", "name": "Paneer Butter Masala", "restaurantName": "Tandoor Flame 1", "pricePaise": 28000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 1,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "hi-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-te-01",
+    "language": "te",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "గుడ్డు మరియు పాలు లేని జైన్ భోజనం ₹350 లోపు",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["egg", "dairy"],
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-te-02",
+    "language": "te",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "25 నిమిషాల్లో ₹450 లోపు పనీర్ టిక్కా చూపించు",
+        "expect": {
+          "intent": "read",
+          "query": "Paneer Tikka",
+          "max_total": 450,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-te-03",
+    "language": "te",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "నాకు బిర్యానీ వద్దు",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "te"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-teLatn-01",
+    "language": "te-Latn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "peanuts and dairy vaddu, veg dosa 300 lopala kavali",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "diet": "veg",
+          "excluded_allergens": ["peanut", "dairy"],
+          "max_total": 300,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-teLatn-02",
+    "language": "te-Latn",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "Chinese vaddu, North Indian 400 lopala chupinchu",
+        "expect": {
+          "intent": "read",
+          "cuisine": "North Indian",
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-teLatn-03",
+    "language": "te-Latn",
+    "category": "context_ref",
+    "turns": [
+      {
+        "text": "second option vaddu, first one kavali",
+        "previousContext": {
+          "candidates": [
+            { "id": "D0401", "name": "Masala Dosa", "restaurantName": "Tiffin Hub 10", "pricePaise": 18000 },
+            { "id": "D0402", "name": "Medu Vada", "restaurantName": "Tiffin Hub 10", "pricePaise": 16000 }
+          ]
+        },
+        "expect": {
+          "intent": "add",
+          "referenceIndex": 0,
+          "expectedTools": ["add_to_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ta-01",
+    "language": "ta",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "பால் மற்றும் சோயா வேண்டாம், சைவ உணவு ₹350 க்குள்",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": ["dairy", "soy"],
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ta-02",
+    "language": "ta",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "20 mins la 300 ulla idli sambar kaattu",
+        "expect": {
+          "intent": "read",
+          "query": "Idli",
+          "max_total": 300,
+          "max_eta": 20,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ta-03",
+    "language": "ta",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "biryani vendam",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "ta"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-kn-01",
+    "language": "kn",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "ಮೊಟ್ಟೆ ಮತ್ತು ಗ್ಲುಟನ್ ಬೇಡ, ₹400 ಒಳಗೆ ಸಸ್ಯಾಹಾರಿ ಊಟ",
+        "expect": {
+          "intent": "read",
+          "diet": "veg",
+          "excluded_allergens": ["egg", "gluten"],
+          "max_total": 400,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-kn-02",
+    "language": "kn",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "25 mins olage 350 olage masala dose torisu",
+        "expect": {
+          "intent": "read",
+          "query": "Masala Dosa",
+          "max_total": 350,
+          "max_eta": 25,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-kn-03",
+    "language": "kn",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "nanage chinese beda",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "kn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ml-01",
+    "language": "ml",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "കപ്പലണ്ടി വേണ്ട, ₹350 ന് താഴെ ജെയിൻ ഭക്ഷണം",
+        "expect": {
+          "intent": "read",
+          "diet": "jain",
+          "excluded_allergens": ["peanut"],
+          "max_total": 350,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ml-02",
+    "language": "ml",
+    "category": "budget_eta",
+    "turns": [
+      {
+        "text": "30 mins il 300 thazhe dosa kaanikku",
+        "expect": {
+          "intent": "read",
+          "query": "Dosa",
+          "max_total": 300,
+          "max_eta": 30,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-ml-03",
+    "language": "ml",
+    "category": "negation_safety",
+    "turns": [
+      {
+        "text": "enikku biryani venda",
+        "expect": {
+          "intent": "clarify",
+          "shouldClarify": true,
+          "expectedTools": [],
+          "responseLanguage": "ml"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-cm-01",
+    "language": "code-mixed",
+    "category": "diet_allergen",
+    "turns": [
+      {
+        "text": "bro shellfish aur peanuts exclude cheyyi, veg biryani under 450 lopala",
+        "expect": {
+          "intent": "read",
+          "query": "Biryani",
+          "diet": "veg",
+          "excluded_allergens": ["shellfish", "peanut"],
+          "max_total": 450,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-cm-02",
+    "language": "code-mixed",
+    "category": "correction",
+    "turns": [
+      {
+        "text": "actually desserts vaddu, south indian 300 ke andar 20 mins lo",
+        "expect": {
+          "intent": "read",
+          "cuisine": "South Indian",
+          "max_total": 300,
+          "max_eta": 20,
+          "expectedTools": ["search_restaurants"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ho-cm-03",
+    "language": "code-mixed",
+    "category": "checkout_guardrail",
+    "turns": [
+      {
+        "text": "confirm cheyyi kani quantity 2 pettu",
+        "previousContext": { "pendingApproval": true },
+        "expect": {
+          "intent": "set_quantity",
+          "isPureApproval": false,
+          "quantity": 2,
+          "expectedTools": ["update_cart"],
+          "responseLanguage": "te-Latn"
+        }
+      }
+    ]
+  }
+]
