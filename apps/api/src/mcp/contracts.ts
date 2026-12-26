@@ -32,6 +32,10 @@ const line = z.object({
 });
 export const searchOutput = {
   ...page,
+  emptyReason: z
+    .enum(["NO_OPEN_BRANCH_IN_SCOPE", "NO_LITERAL_MATCH", "NO_ELIGIBLE_DISH"])
+    .optional(),
+  refinementNames: strings.max(20).optional(),
   items: restaurant
     .extend({
       cuisine: str,
@@ -41,7 +45,10 @@ export const searchOutput = {
       minimumEligibleDishPricePaise: int,
       estimatedFastestEligibleEtaMinutes: int,
       eligibleDishCount: int,
-      eligibleDishSummaries: dish.array(),
+      matchedBy: z.enum(["restaurant", "dish", "cuisine", "filters"]),
+      eligibleDishSummaries: dish
+        .extend({ spiceLevel: int, allergens: strings, jainFriendly: flag })
+        .array(),
     })
     .array(),
 };

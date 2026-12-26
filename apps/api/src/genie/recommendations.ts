@@ -60,6 +60,7 @@ export function recommendation(
     source,
     items,
     filters: {
+      match:args.match,
       query,
       cuisine,
       restaurant_id,

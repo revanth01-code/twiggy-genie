@@ -1,3 +1,7 @@
+import { CommerceError } from "../common/errors.js";
+import { cartOutput, searchOutput } from "../mcp/contracts.js";
+import { Discovery, lastSearchLimits } from "./discovery.js";
+import { ActionError, approveChange, propose } from "./action.js";
 import { selectionSchema, type Recommendations } from "@twiggy/shared";
 import {
   recent,
@@ -10,7 +14,6 @@ import {
 import { byDish, presentIn } from "./vocabulary.js";
 import { interpret, type Frame } from "./query.js";
 import {
-  detectLanguage,
   extractSemanticFrame,
   localizeMessage,
   mapSemanticFrameToRoute,
@@ -19,6 +22,7 @@ import {
 } from "./multilingual.js";
 import { ProviderCallError } from "./providers.js";
 import {
+  type Attempt,
   ToolLoopError,
   createGeminiToolLoopProvider,
   createGroqToolLoopProvider,
@@ -56,6 +60,8 @@ export interface GenieTurnInput {
   clientMessageId: string;
   message: string;
   previewVersion?: string;
+  actionId?: string;
+  claimMs?: number;
   selection?: z.infer<typeof selectionSchema>;
   bearerToken: string;
   response: ServerResponse;
@@ -74,6 +80,8 @@ class TurnError extends Error {
 
 function safeError(error: unknown) {
   if (error instanceof TurnError) return error;
+  if (error instanceof CommerceError) return new TurnError(error.code, error.message);
+  if (error instanceof ActionError) return new TurnError("ACTION_REJECTED", error.message);
   if (error instanceof ToolLoopError) return new TurnError(error.code, error.message);
   if (error instanceof ProviderCallError) {
     if (error.category === "rate_limit")
@@ -123,20 +131,35 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   let toolCalls = 0;
   let inputTokens = 0;
   let outputTokens = 0;
+  const attempts:Attempt[]=[];
+  const timing={claimMs:input.claimMs??0,historyMs:0,connectMs:0,toolMs:0,closeMs:0};
+  let providerTotal=0, thoughtTokens=0, cachedTokens=0, measured=0, missingUsage=false;
   let connected = false;
+  async function connect() {
+    if (connected) return;
+    const start=Date.now();
+    try {
+      await client.connect();
+      connected=true;
+    } catch {
+      throw new TurnError("GENIE_MCP_ERROR","Could not connect to commerce tools.");
+    } finally { timing.connectMs=Date.now()-start; }
+  }
   const signal = AbortSignal.any([input.abortSignal, AbortSignal.timeout(env.genieRequestTimeoutMs)]);
   let policy: Awaited<ReturnType<typeof searchPolicy>> | undefined;
   let plan: Frame | undefined;
   let resultSet: Recommendations | undefined;
   let inferenceRequests = 0;
-  let usedModel = env.llmModel;
-  let detectedLang: SupportedLang = detectLanguage(message);
+  let usedModel = env.genieSimpleAgent ? env.geminiModel : env.llmModel;
+  let detectedLang: SupportedLang = "en";
   let partial = "",
     readOnly = false;
   const invoke: ToolCall = turnReads(async (name, args) => {
     const search = name === "search_restaurants" || name === "get_menu";
-    const before = Date.now();
     signal.throwIfAborted();
+    await connect();
+    signal.throwIfAborted();
+    const before = Date.now();
     if (toolCalls >= env.genieMaxToolCalls)
       throw new TurnError(
         "GENIE_TOOL_LIMIT",
@@ -187,6 +210,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
           .object({
             items: z.array(z.record(z.string(), z.unknown())),
             restaurant: z.unknown().optional(),
+            emptyReason: searchOutput.emptyReason,
+            refinementNames: searchOutput.refinementNames,
             page: z.number(),
             limit: z.number(),
             total: z.number(),
@@ -199,7 +224,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       if (error instanceof TurnError) throw error;
       emit("tool_result", { toolName: name, toolCallId, success: false, elapsedMs: Date.now() - before });
       throw new TurnError("GENIE_MCP_ERROR", "Commerce connection interrupted. Check your cart and orders.");
-    }
+    } finally { timing.toolMs+=Date.now()-before; }
   });
   const call: ToolCall = async (name, args) => {
     const search = name === "search_restaurants" || name === "get_menu";
@@ -218,21 +243,24 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
   async function execute() {
     if (!env.enableGenie)
       throw new TurnError("GENIE_DISABLED", "Genie is disabled. Commerce API and MCP remain available.");
-    if (env.genieSimpleAgent && !env.geminiApiKey)
+    const approval = isPureApproval(message);
+    if (env.genieSimpleAgent && !env.geminiApiKey && !input.actionId && !approval)
       throw new TurnError(
         "GENIE_NOT_CONFIGURED",
         "Gemini API key is required when GENIE_SIMPLE_AGENT=true."
       );
-    if (!env.geminiApiKey && !env.sarvamApiKey && !env.groqApiKey)
+    if (!env.genieSimpleAgent && !env.geminiApiKey && !env.sarvamApiKey && !env.groqApiKey)
       throw new TurnError(
         "GENIE_NOT_CONFIGURED",
         "Genie is not configured. Commerce API and MCP remain available."
       );
+    const historyStart=Date.now();
     const conversation = await prisma.genieConversation.findFirstOrThrow({
       where: { id: conversationId, userId: user.id },
-      include: { messages: { orderBy: { createdAt: "desc" }, take: 20 } }
+      include: { messages: { orderBy: { createdAt: "desc" }, take: env.genieSimpleAgent ? 10 : 20,
+        select:{role:true,content:true,structuredEvents:true} } }
     });
-    const approval = isPureApproval(message);
+    timing.historyMs=Date.now()-historyStart;
     // Recheck after claiming this turn. The /confirm preflight alone cannot lock a preview.
     if (input.previewVersion) {
       const snapshot = z
@@ -243,14 +271,10 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     }
     if (!approval && conversation.pendingApprovalStage !== "NONE")
       await invalidatePendingPreview(conversationId);
+    if (input.actionId && (!env.genieSimpleAgent || input.selection || approval || input.previewVersion))
+      throw new ActionError("Invalid change approval.");
     if (input.selection && approval) throw new TurnError("INVALID_TOOL_ARGUMENTS");
     if (env.genieSimpleAgent) {
-      try {
-        await client.connect();
-      } catch {
-        throw new TurnError("GENIE_MCP_ERROR", "Could not connect to commerce tools.");
-      }
-      connected = true;
       if (approval) {
         const outcome = await handlePendingApproval(call, conversationId, conversation);
         if (outcome.kind === "rejected") throw new TurnError(outcome.code);
@@ -262,38 +286,92 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         emit("high_value_confirmation_required", { previewVersion: outcome.preview.previewVersion });
         return say("This high-value order requires a second approval. Confirm this new preview separately.");
       }
+      const previous = recent(conversation.messages);
+      if (input.selection && (previous?.source !== input.selection.source ||
+          !previous.items.some(i => i.id === input.selection?.dishId)))
+        throw new ActionError("Selection expired.");
+      const prior = conversation.messages[1];
+      const defaults = prior?.role === "ASSISTANT" ? lastSearchLimits(prior.structuredEvents) : {};
+      const discovery = new Discovery(user.city, defaults);
       const simpleCall: ToolCall = async (name, args) => {
         if (["add_to_cart", "update_cart", "set_order_constraints", "cancel_order"].includes(name)) {
-          mutated = true;
+          if (input.selection && input.selection.dishId !== (args.new_dish_id ?? args.dish_id))
+            throw new ActionError("Selection mismatch.");
+          const change = await propose(invoke, name, args, user.profileVersion);
+          emit("action_proposed", change);
+          say(change.summary);
+          return {};
+        }
+        if (name === "search_restaurants" || name === "get_menu") {
+          return discovery.search(invoke,name,args);
         }
         const res = await invoke(name, args);
-        if (name === "search_restaurants" || name === "get_menu") {
-          const rows = candidates(res);
-          if (rows.length) {
-            resultSet = recommendation(input.clientMessageId, rows, args, {});
-          }
-        } else if (name === "preview_order" && res.preview) {
+        if (name === "view_cart") {
+          const c=cartOutput.cart.parse(res.cart);
+          return {items:c.items.map(i=>({id:i.dishId,name:i.name,quantity:i.quantity,unitINR:i.unitPricePaise/100})),
+            totalINR:c.totalPaise/100,budgetINR:c.effectiveBudgetPaise/100,
+            restaurant:c.restaurant?.name,limits:c.constraints,issues:c.eligibilityIssues};
+        }
+        if (name === "preview_order") {
           const preview = await registerPreview(conversationId, res.preview);
           emit("order_preview", { preview });
           emit("confirmation_required", { previewVersion: preview.previewVersion, stage: "NORMAL" });
-        } else if (name === "track_order" && res.order) {
-          emit("order_tracked", { order: orderSchema.parse(res.order) });
+          say(preview.items.map(i => i.quantity + " × " + i.name).join(", ") + " · ₹" + preview.totalPaise / 100 + " · " + preview.estimatedEtaMinutes + " min");
+          return {};
         }
-        return res;
+        if (name === "track_order") {
+          const order=orderSchema.parse(res.order);
+          emit("order_tracked", { order });
+          return {order};
+        }
+        throw new ActionError("Unsupported operation.");
       };
       const simpleRegistry = createGenieToolRegistry(simpleCall);
-      const simpleHistory = [...conversation.messages]
-        .reverse()
-        .filter((m) => m.role !== "TOOL" && m.content.trim())
-        .map((m) => ({
-          role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
-          content: m.content
-        }));
+      const specs = toolSetToSpecs(simpleRegistry);
+      discovery.configure(specs);
+      if (input.actionId) return say(await approveChange(invoke, specs, conversation.messages[1], input.actionId, user.profileVersion));
+      specs.push(discovery.refinement(invoke), discovery.selection(input.clientMessageId));
+      const privateValues = [user.address, conversation.pendingConfirmationId, conversation.pendingChallengeId]
+        .filter((v): v is string => Boolean(v));
+      const simpleHistory: {role:"user"|"assistant";content:string}[]=[];
+      // Keep the most recent cards once, including branch and price for references.
+      const previousLines = previous?.items.length ? description(previous.items) : undefined;
+      let remaining = 2400;
+      for (const m of conversation.messages) {
+        if (m.role === "TOOL") continue;
+        let content = m.content;
+        if (m === conversation.messages[1] && m.role === "ASSISTANT" &&
+            previousLines && content.endsWith(previousLines))
+          content = content.slice(0,-previousLines.length).trimEnd();
+        if (!content.trim()) continue;
+        if (simpleHistory.length && content.length > remaining) break;
+        if (simpleHistory.length) remaining -= content.length;
+        simpleHistory.unshift({role:m.role==="USER"?"user":"assistant",content});
+      }
+      if (simpleHistory[0]?.role === "assistant") simpleHistory.shift();
+      if ((previous?.items.length || Object.keys(defaults).length) && simpleHistory.length) {
+        const last = simpleHistory[simpleHistory.length-1]!;
+        last.content = JSON.stringify({
+          previous:previous?.items.map(i=>[i.id,i.name,i.restaurantId,i.restaurantName,i.pricePaise/100]),
+          limits:previous?.constraints ?? defaults,filters:previous?.filters,selected:input.selection?.dishId,message:last.content});
+      }
+      for (const m of simpleHistory)
+        m.content = privateValues.reduce((s,v)=>s.replaceAll(v,"[private]"),m.content);
       const loopResult = await runConversationToolLoop({
         providers: [createGeminiToolLoopProvider(env.geminiApiKey, env.geminiModel)],
         instructions: SIMPLE_AGENT_SYSTEM_PROMPT,
         messages: simpleHistory,
-        tools: toolSetToSpecs(simpleRegistry),
+        tools: specs,
+        onAttempt:a=>attempts.push(a),
+        onStep:s=>{
+          measured++;
+          missingUsage ||= Boolean(s.missingUsage);
+          inputTokens+=s.inputTokens;
+          outputTokens+=s.outputTokens;
+          thoughtTokens+=s.thoughtTokens??0;
+          cachedTokens+=s.cachedTokens??0;
+          providerTotal+=s.totalTokens??(s.inputTokens+s.outputTokens+(s.thoughtTokens??0));
+        },
         toolChoice: "auto",
         maxSteps: env.genieMaxSteps,
         maxToolCalls: env.genieMaxToolCalls,
@@ -305,9 +383,12 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         onTextDelta: (delta) => say(delta)
       });
       usedModel = loopResult.modelId;
-      inputTokens += loopResult.inputTokens;
-      outputTokens += loopResult.outputTokens;
-      if (!text) say("How can I help with your order?");
+      if (discovery.reply) say(discovery.reply);
+      if (discovery.result) {
+        resultSet = discovery.result;
+        say((text ? "\n" : "") + description(resultSet.items));
+      }
+      if (!text) throw new TurnError("GENIE_TOOL_LIMIT","No final response was received.");
       return;
     }
     const previous = recent(conversation.messages);
@@ -349,12 +430,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       return say(parsed.question);
     }
     readOnly = !approval && intent === "read";
-    try {
-      await client.connect();
-    } catch {
-      throw new TurnError("GENIE_MCP_ERROR", "Could not connect to commerce tools.");
-    }
-    connected = true;
+    await connect();
     if (approval) {
       const outcome = await handlePendingApproval(call, conversationId, conversation);
       if (outcome.kind === "rejected") throw new TurnError(outcome.code);
@@ -692,16 +768,23 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
     text += (text ? "\n" : "") + localizedErr;
   } finally {
     try {
-      if (connected) await client.close();
+      if (connected) {
+        const closing=Date.now();
+        await client.close();
+        timing.closeMs=Date.now()-closing;
+      }
     } finally {
+      const unknown=env.genieSimpleAgent && (missingUsage || (inferenceRequests>0 && !measured));
       const usage = {
-        inputTokens,
-        outputTokens,
-        totalTokens: inputTokens + outputTokens,
+        inputTokens:unknown ? undefined : inputTokens,
+        outputTokens:unknown ? undefined : outputTokens,
+        totalTokens:unknown ? undefined : env.genieSimpleAgent ? providerTotal : inputTokens + outputTokens,
         latencyMs: Date.now() - started
       };
       if (resultSet) emit("recommendations", resultSet);
-      emit("usage", { ...usage, inferenceRequests, toolCalls, model: usedModel });
+      emit("usage", { ...usage, inferenceRequests, toolCalls, model: usedModel,
+        ...(env.genieSimpleAgent && {thoughtTokens,cachedTokens,timing,attempts}) });
+      const saving=Date.now();
       try {
         await persistAssistantMessage(
           conversationId,
@@ -714,6 +797,8 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         const code = (persistErr as { code?: string } | null)?.code ?? "PERSIST_FAILED";
         console.error(JSON.stringify({ event: "persist_assistant_failed", conversationId, code }));
       }
+      if(env.genieSimpleAgent) console.info(JSON.stringify({event:"simple_turn",...timing,
+        attempts,persistMs:Date.now()-saving,elapsedMs:Date.now()-started}));
       emit("message_end", { messageId: generateId() });
     }
   }

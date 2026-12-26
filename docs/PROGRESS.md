@@ -190,3 +190,15 @@ Database verification, typecheck, lint, 99 unit tests, SDK integration, independ
 ## Phase 9.2 · Stateful discovery and browser loading
 
 [Local comparison and acceptance](PHASE_9_2.md) covers the compiled baseline, model command prototype and single production hybrid. Typed answers persist in the conversation, catalogue terms cover dessert requests and the workspace avoids unrelated reloads. The measured navigation flow fell from 13 to 5 GETs. Official evaluation data remains untouched.
+
+## Phase 9.14 · Simplified Genie, 26 December 2026
+
+The [implementation report](PHASE_9_14_SIMPLE_AGENT_IMPROVEMENTS.md) describes explicit approval for four mutations, a server-only private preview, verified recommendation IDs, compact discovery and per-attempt timing. Typecheck, lint, 176 unit tests, the local API and static web build, sandbox commerce, five controlled catalogue cases and three Chrome tests passed. Eighteen live Gemini requests informed two revisions. The last revision was verified with controlled provider responses. Live manual acceptance remains pending. No deployment.
+
+## Phase 9.14.1 · Recommendation recovery
+
+[Recovery and acceptance report](PHASE_9_14_1_RECOMMENDATION_RECOVERY.md) covers scoped empty results, one filtered retry, validated messages and IDs, and follow-up limits. All 180 tests and local builds passed. The last live retry found four branches but reached the test cap before final selection. Manual acceptance remains pending.
+
+## Submission preparation · 26 December 2026
+
+[Compliance and evaluation](SUBMISSION.md) records a public GitHub repository, verified seed and migration state, a public SDK smoke test, 25 live chat scenarios and a separate live confirmed order. The frozen submission build excludes local experiments. The old Render service still needs the new chat revision and exact frontend origin. Pages publication, hosted acceptance and unlock comparison remain pending.

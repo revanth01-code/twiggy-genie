@@ -219,6 +219,7 @@ function Message({
   edit,
   retry,
   choose,
+  approveAction,
   track,
 }: {
   line: Line;
@@ -227,9 +228,11 @@ function Message({
   previous?: Line;
   edit: (s: string) => void;
   retry: (s: string) => void;
+  approveAction?: (id: string) => void;
   choose?: (dishId: string, source: string) => void;
   track: boolean;
 }) {
+  const proposal = line.events.find((e) => e.event === "action_proposed")?.data;
   const rec = line.events.find((e) => e.event === "recommendations")?.data;
   const prose = rec?.items.length
     ? line.text
@@ -276,7 +279,20 @@ function Message({
         ) : (
           <Answer text={prose} />
         )}
-        {!line.mine && !!rec?.items.length && (
+        {!line.mine &&
+          !error &&
+          !live &&
+          proposal &&
+          approveAction &&
+          proposal.expiresAt > Date.now() && (
+            <button
+              className="minor"
+              onClick={() => approveAction(proposal.actionId)}
+            >
+              Approve change
+            </button>
+          )}
+        {!line.mine && !error && !!rec?.items.length && (
           <Choices
             data={rec}
             onSelect={choose ? (id) => choose(id, rec.source) : undefined}
@@ -575,6 +591,7 @@ export default function Workspace({
     value: string,
     button = false,
     selection?: { source: string; dishId: string },
+    actionId?: string,
   ) {
     const msg = value.trim();
     if (!msg || blocked) return;
@@ -627,7 +644,9 @@ export default function Workspace({
           throw new Error("Preview changed. Refresh before confirming.");
       }
       await api.chat(
-        { ...payload, message: msg, selection },
+        actionId
+          ? { conversationId: cid, clientMessageId, actionId }
+          : { ...payload, message: msg, selection },
         controller.signal,
         (event) => {
           if (
@@ -879,6 +898,11 @@ export default function Workspace({
                         write(q);
                         input.current?.focus();
                       }}
+                      approveAction={
+                        !blocked && i === all.length - 1
+                          ? (id) => send("Approve change", false, undefined, id)
+                          : undefined
+                      }
                       choose={
                         !blocked && i === all.length - 1
                           ? (dishId, source) =>

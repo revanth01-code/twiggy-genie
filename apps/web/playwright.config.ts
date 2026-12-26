@@ -8,7 +8,7 @@ export default defineConfig({
   expect: { timeout: 30000 },
   outputDir: "../../temporary/web-results",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000",
     channel: process.env.BROWSER_CHANNEL ?? "chrome",
     viewport: { width: 1440, height: 960 },
     trace: "off",

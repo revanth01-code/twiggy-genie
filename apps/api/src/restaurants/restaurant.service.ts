@@ -10,6 +10,8 @@ import type { SafetyUser, CartConstraints } from "../safety/safety.service.js";
 
 export const restaurantSearchSchema = z.object({
   city: z.string().optional(),
+  suggest_names: z.boolean().optional(),
+  match: z.enum(["any","dish","restaurant"]).default("any"),
   query: z.string().trim().max(100).optional(),
   cuisine: z.string().trim().max(100).optional(),
   diet: z.enum(ALLOWED_DIETS).optional(),
@@ -55,19 +57,23 @@ export async function searchRestaurants(
 
   };
 
+  // On request, distinguish an unavailable cuisine from a literal-name miss
+  // using the same open branches and the same eligible dish set.
+  const explain = parsed.suggest_names && parsed.match === "dish" && parsed.open_only !== "false";
+  const labels = new Set<string>();
   const restaurants = await prisma.restaurant.findMany({
     where: {
       city,
       ...(parsed.cuisine ? { cuisine: { contains: parsed.cuisine, mode: "insensitive" } } : {}),
       ...(parsed.open_only !== "false" ? { isOpen: true } : {}),
-      ...(parsed.query ? {
+      ...(parsed.query && !explain ? {
         OR: [
-          { name: { contains: parsed.query, mode: "insensitive" } },
-          { dishes: { some: { ...dishFilters,name:{contains:parsed.query,mode:"insensitive"} } } }
+          ...(parsed.match !== "dish" ? [{ name: { contains: parsed.query, mode: "insensitive" as const } }] : []),
+          ...(parsed.match !== "restaurant" ? [{ dishes: { some: { ...dishFilters,name:{contains:parsed.query,mode:"insensitive" as const} } } }] : [])
         ]
       } : {}),
-      ...(parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {}),
-      dishes: { some: dishFilters }
+      ...(!explain && parsed.min_rating !== undefined ? { rating: { gte: parsed.min_rating } } : {}),
+      ...(!explain ? { dishes: { some: dishFilters } } : {})
     },
     include: {
       dishes: {
@@ -82,12 +88,18 @@ export async function searchRestaurants(
 
   const candidates = restaurants
     .map((restaurant) => {
+      if (parsed.min_rating !== undefined && restaurant.rating < parsed.min_rating) return null;
+      const branchMatch = Boolean(parsed.query && parsed.match !== "dish" &&
+        restaurant.name.toLowerCase().includes(parsed.query.toLowerCase()));
       const eligibleDishes = restaurant.dishes.filter((dish) =>
-        (!parsed.query||restaurant.name.toLowerCase().includes(parsed.query.toLowerCase())||dish.name.toLowerCase().includes(parsed.query.toLowerCase())) &&
         !exclusions.some((allergen) => dish.allergens.includes(allergen)) &&
         (constraints.maxEtaMinutes === undefined || estimatedEtaMinutes(restaurant.latitude, restaurant.longitude,
           userLocation.latitude, userLocation.longitude, dish.prepMinutes) <= constraints.maxEtaMinutes)
-      );
+      ).filter(dish => {
+        if (explain && parsed.query) labels.add(dish.name);
+        return !parsed.query || branchMatch ||
+          (parsed.match !== "restaurant" && dish.name.toLowerCase().includes(parsed.query.toLowerCase()));
+      });
       if (eligibleDishes.length === 0) return null;
       const distance = haversineDistanceKm(
         restaurant.latitude,
@@ -107,6 +119,7 @@ export async function searchRestaurants(
       );
       if (constraints.maxEtaMinutes !== undefined && eta > constraints.maxEtaMinutes) return null;
       return {
+        matchedBy: branchMatch ? "restaurant" : parsed.query ? "dish" : parsed.cuisine ? "cuisine" : "filters",
         id: restaurant.id,
         name: restaurant.name,
         city: restaurant.city,
@@ -122,6 +135,9 @@ export async function searchRestaurants(
           id: dish.id,
           name: dish.name,
           vegType: dish.vegType,
+          spiceLevel: dish.spiceLevel,
+          allergens: dish.allergens,
+          jainFriendly: dish.jainFriendly,
           pricePaise: dish.pricePaise,
           prepMinutes: dish.prepMinutes,
           estimatedEtaMinutes: estimatedEtaMinutes(restaurant.latitude,restaurant.longitude,userLocation.latitude,userLocation.longitude,dish.prepMinutes),
@@ -143,6 +159,11 @@ export async function searchRestaurants(
   const offset = (parsed.page - 1) * parsed.limit;
   return {
     items: sorted.slice(offset, offset + parsed.limit),
+    ...(explain && !sorted.length && {
+      emptyReason: !restaurants.length ? "NO_OPEN_BRANCH_IN_SCOPE"
+        : labels.size ? "NO_LITERAL_MATCH" : "NO_ELIGIBLE_DISH",
+      ...(labels.size && { refinementNames: [...labels].sort().slice(0, 20) })
+    }),
     page: parsed.page,
     limit: parsed.limit,
     total: sorted.length,

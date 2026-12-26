@@ -256,3 +256,17 @@ Unqualified numbers lost their expected units and a serving expression claimed c
 Workspace refresh formerly mixed current ID, prior ID, user object, busy transitions and a global reload. New chat loaded the prior conversation. Separate invalidations now retain the visible stream until reconciliation and cancel superseded detail requests. Playwright tests gate creation and detail reads and count GETs. See [measurements and remaining limitations](PHASE_9_2.md).
 
 The history test's substring locator for View order also matched Preview order in chat during navigation. It now selects the exact link. A rerun timed out on the login screen after logout. Access used the raw route as its React key, so the hash-change event could replace a login form already rendered by clearing the session. Logout now sets the route and session together and keys Access by form mode. The scenario verifies the login response before proceeding. The failed run did not record request status, so a server-side cause for that timeout cannot be excluded.
+
+## Phase 9.14 · Blocked writes, private preview and divergent recommendation cards
+
+The simple callback assigned a legacy variable before initialization. Replacing that assignment alone would have exposed unapproved writes. The new server-owned proposal requires a separate structured customer action, fresh checks and a version guard inside cart transactions. Preview ends the loop locally. The sandbox confirmed all four approved operations, checkout isolation, budget and allergen rejection and replay handling.
+
+The first live pass exposed invalid IDs after repeated discovery. The second exposed free-form recommendations without cards and a savory fallback after empty dessert discovery. The final contract restricts follow-up tools and requires verified ordered IDs or an explicit empty selection. Five controlled cases passed against real MCP. The first high-value browser assertion expected legacy text. Path-specific wording plus a receipt-count assertion passed on rerun. See the [measurements and open live checks](PHASE_9_14_SIMPLE_AGENT_IMPROVEMENTS.md).
+
+## Phase 9.14.1 · Empty search and missing introductions
+
+Chennai's only North Indian branch was closed. A literal attribute query also missed eligible dishes outside that cuisine. MCP now distinguishes these outcomes and offers a bounded name correction only on literal misses. Empty pages cannot select IDs. Preserve the introduction separately from the generated lines that the workspace hides behind cards. See the [replay and remaining live check](PHASE_9_14_1_RECOMMENDATION_RECOVERY.md).
+
+## Submission · Deployment configuration and verification
+
+The existing host returned 404 for chat and advertised a local CORS origin. The blueprint had Genie disabled and the sandbox route ignored its flag. Updated the Gemini deployment settings and made explicit ENABLE_EVAL_TOKEN=false disable token creation while keeping the original default and submission setting enabled. Tests exercise both states. Dashboard changes require release approval. A clean test run requires a test JWT secret as configured in CI. See [submission evidence](SUBMISSION.md).

@@ -29,11 +29,19 @@ services:
         value: "20"
       - key: ENABLE_ORDER_SIMULATOR
         value: "true"
-      - key: GROQ_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
-      - key: LLM_MODEL
-        value: "openai/gpt-oss-20b"
+      - key: GEMINI_MODEL
+        value: "gemini-3.5-flash-lite"
       - key: ENABLE_GENIE
+        value: "true"
+      - key: GENIE_SIMPLE_AGENT
+        value: "true"
+      - key: SEMANTIC_PROVIDER_ORDER
+        value: "gemini"
+      - key: CONVERSATION_TOOL_PROVIDER_ORDER
+        value: "gemini"
+      - key: SARVAM_TOOL_CALLING_ENABLED
         value: "false"
       - key: GENIE_MAX_TOOL_CALLS
         value: "8"

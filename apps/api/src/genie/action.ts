@@ -1,0 +1,227 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { cartOutput } from "../mcp/contracts.js";
+import { constraintsSchema, tighten } from "../safety/limits.js";
+import { orderSchema } from "./confirmation-controller.js";
+import { byDish } from "./vocabulary.js";
+import type { ToolCall } from "./tool-registry.js";
+import type { ToolSpec } from "./tool-loop.js";
+
+const action = z.object({
+  actionId: z.string().uuid(),
+  expiresAt: z.number(),
+  profileVersion: z.number().int(),
+  version: z.number().int(),
+  name: z.enum([
+    "add_to_cart",
+    "update_cart",
+    "set_order_constraints",
+    "cancel_order",
+  ]),
+  args: z.record(z.unknown()),
+  summary: z.string(),
+});
+
+const cart = cartOutput.cart;
+const menu = z.object({
+  restaurant: z.object({
+    id: z.string(),
+    name: z.string(),
+    isOpen: z.literal(true),
+  }),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      pricePaise: z.number(),
+      eligibility: z.literal("eligible"),
+    }),
+  ),
+});
+const money = (paise: number) => "₹" + paise / 100;
+
+export class ActionError extends Error {}
+
+export function cartReceipt(value: unknown) {
+  const c = cart.parse(value);
+  return [
+    c.restaurant?.name,
+    ...c.items.map(
+      (i) => i.quantity + " × " + i.name + " · " + money(i.subtotalPaise),
+    ),
+    "Cart total " + money(c.totalPaise),
+    "Budget " + money(c.effectiveBudgetPaise),
+    ...Object.entries(c.constraints)
+      .filter(([, v]) => v != null && String(v))
+      .map(([k, v]) =>
+        k === "maxBudgetPaise"
+          ? "Cart limit " + money(Number(v))
+          : k + " · " + String(v),
+      ),
+    ...c.eligibilityIssues,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+// Model proposals carry no authority. Only the immediately preceding persisted
+// assistant event can be approved, after beginTurn has serialized this conversation.
+export async function propose(
+  call: ToolCall,
+  name: string,
+  args: Record<string, unknown>,
+  profileVersion: number,
+) {
+  const base = {
+    actionId: randomUUID(),
+    expiresAt: Date.now() + 300_000,
+    name,
+    args,
+    profileVersion,
+  };
+  if (name === "cancel_order") {
+    const order = orderSchema.parse(
+      (await call("track_order", { order_id: args.order_id })).order,
+    );
+    if (
+      order.id !== args.order_id ||
+      !["PLACED", "ACCEPTED", "PREPARING"].includes(order.status)
+    )
+      throw new ActionError("Order changed or no longer cancellable.");
+    return action.parse({
+      ...base,
+      args: { order_id: order.id },
+      version: 0,
+      summary:
+        "Cancel order " +
+        order.id +
+        " · " +
+        order.status +
+        " · " +
+        money(order.totalPaise),
+    });
+  }
+  const c = cart.parse((await call("view_cart", {})).cart);
+  const op = name === "update_cart" ? args.operation : name;
+  const old = c.items.find(
+    (i) => i.dishId === (args.old_dish_id ?? args.dish_id),
+  );
+  let summary: string;
+  if (op === "set_order_constraints") {
+    const limits = constraintsSchema.parse(args);
+    tighten({}, limits);
+    if (!Object.keys(limits).length)
+      throw new ActionError("No limits supplied.");
+    summary = Object.entries(limits)
+      .map(
+        ([k, v]) =>
+          k.replaceAll("_", " ") +
+          " · " +
+          (k === "max_total" ? "₹" : "") +
+          String(v) +
+          (k === "max_eta" ? " min" : ""),
+      )
+      .join("\n");
+  } else if (op === "clear") {
+    summary = "Clear all items and limits\n" + cartReceipt(c);
+  } else if (op === "remove" || op === "set_quantity") {
+    if (!old) throw new ActionError("Item is no longer in the cart.");
+    summary =
+      (op === "remove"
+        ? "Remove "
+        : "Set quantity to " + String(args.quantity) + " × ") +
+      old.name +
+      " (" +
+      old.dishId +
+      ")";
+  } else {
+    const id = String(args.new_dish_id ?? args.dish_id);
+    const branch = byDish.get(id)?.restaurant_id;
+    if (
+      !branch ||
+      (c.restaurant && c.restaurant.id !== branch) ||
+      (op === "swap" && (!old || c.items.some((i) => i.dishId === id)))
+    )
+      throw new ActionError("Check the dish and current restaurant.");
+    const m = menu.parse(
+      await call("get_menu", { restaurant_id: branch, limit: 100 }),
+    );
+    const dish = m.items.find((d) => d.id === id);
+    if (!dish || m.restaurant.id !== branch)
+      throw new ActionError("Dish unavailable under current limits.");
+    const qty = Number(args.quantity ?? old?.quantity);
+    const added = qty + (op === "swap" ? 0 : (old?.quantity ?? 0));
+    const total =
+      c.totalPaise +
+      qty * dish.pricePaise -
+      (op === "swap" ? (old?.subtotalPaise ?? 0) : 0);
+    if (added > 20 || total > c.effectiveBudgetPaise)
+      throw new ActionError("Quantity or budget exceeded.");
+    summary =
+      (op === "swap"
+        ? "Replace " + old?.name + " (" + old?.dishId + ") with "
+        : "Add ") +
+      qty +
+      " × " +
+      dish.name +
+      " (" +
+      id +
+      ") · " +
+      m.restaurant.name +
+      " · " +
+      money(dish.pricePaise) +
+      " each\nCart total " +
+      money(total);
+  }
+  return action.parse({ ...base, version: c.version, summary });
+}
+
+export async function approveChange(
+  call: ToolCall,
+  specs: ToolSpec[],
+  previous: { role: string; structuredEvents: unknown } | undefined,
+  id: string,
+  profileVersion: number,
+) {
+  const events = z
+    .array(z.object({ event: z.string(), data: z.unknown() }))
+    .safeParse(previous?.structuredEvents);
+  const proposal = action.safeParse(
+    events.success
+      ? events.data.find((e) => e.event === "action_proposed")?.data
+      : null,
+  );
+  if (
+    previous?.role !== "ASSISTANT" ||
+    !proposal.success ||
+    proposal.data.actionId !== id ||
+    proposal.data.profileVersion !== profileVersion ||
+    proposal.data.expiresAt <= Date.now()
+  )
+    throw new ActionError("Change expired or superseded.");
+  const p = proposal.data;
+  const args = z
+    .record(z.unknown())
+    .parse(specs.find((t) => t.name === p.name)?.inputSchema.parse(p.args));
+  const fresh = await propose(call, p.name, args, profileVersion);
+  if (
+    fresh.version !== p.version ||
+    fresh.summary !== p.summary ||
+    p.expiresAt <= Date.now()
+  )
+    throw new ActionError("The cart or order changed. Review it again.");
+  if (p.name === "cancel_order") {
+    const order = orderSchema.parse((await call(p.name, args)).order);
+    return (
+      "Order " +
+      order.id +
+      " · " +
+      order.status +
+      " · " +
+      money(order.totalPaise)
+    );
+  }
+  return cartReceipt(
+    (await call(p.name, { ...args, expected_version: p.version })).cart,
+  );
+}

@@ -66,6 +66,7 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
     const abortController = new AbortController();
     reply.raw.on("close", () => abortController.abort());
     try {
+      const claimStart = Date.now();
       const began = await beginTurn(user.id, parsed.data.conversationId, parsed.data.clientMessageId, parsed.data.message);
       if (began.duplicate) {
         if (began.assistant?.content) {
@@ -94,6 +95,8 @@ export async function registerGenieRoutes(app: FastifyInstance): Promise<void> {
         clientMessageId: parsed.data.clientMessageId,
         message: parsed.data.message,
         selection:parsed.data.selection,
+        actionId: parsed.data.actionId,
+        claimMs: Date.now()-claimStart,
         previewVersion: parsed.data.previewVersion,
         bearerToken,
         response: reply.raw,

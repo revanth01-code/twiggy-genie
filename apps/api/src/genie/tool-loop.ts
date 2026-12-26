@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { createGroq } from "@ai-sdk/groq";
 import { generateText, tool, type ToolSet } from "ai";
 import { z } from "zod";
@@ -21,6 +22,7 @@ export const MUTATING_TOOLS = new Set([
   "update_cart",
   "set_order_constraints",
   "cancel_order",
+  "preview_order",
 ]);
 
 export type NeutralToolCall = {
@@ -33,16 +35,38 @@ export type NeutralToolCall = {
 export type NeutralMessage =
   | { role: "user"; content: string }
   | { role: "assistant"; content: string; toolCalls?: NeutralToolCall[] }
-  | { role: "tool"; toolCallId: string; name: string; result: Record<string, unknown> };
+  | {
+      role: "tool";
+      toolCallId: string;
+      name: string;
+      result: Record<string, unknown>;
+    };
 
 export interface ToolSpec {
+  terminal?: boolean;
+  // Only local, read-only result selectors may ask for a corrected answer.
+  validateSelection?: (args: Record<string, unknown>) => boolean;
+  invalidSelection?: (canRetry: boolean) => Record<string, unknown>;
+  enabled?: () => boolean;
   name: string;
   description: string;
   inputSchema: z.ZodTypeAny;
   execute: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
+export type Attempt = {
+  step: number;
+  attempt: number;
+  queueMs: number;
+  providerMs: number;
+  retryMs: number;
+  bytes?: number;
+  status?: number;
+  category?: string;
+};
+
 export interface ToolLoopStepInput {
+  onBytes?: (bytes: number) => void;
   instructions: string;
   messages: readonly NeutralMessage[];
   tools: readonly ToolSpec[];
@@ -53,6 +77,10 @@ export interface ToolLoopStepInput {
 }
 
 export interface ToolLoopStepResult {
+  totalTokens?: number;
+  thoughtTokens?: number;
+  cachedTokens?: number;
+  missingUsage?: boolean;
   text: string;
   toolCalls: NeutralToolCall[];
   inputTokens: number;
@@ -70,7 +98,8 @@ export interface ConversationToolProvider {
 
 export class ToolLoopError extends Error {
   constructor(
-    readonly code: "INVALID_TOOL_ARGUMENTS" | "GENIE_TIMEOUT" | "GENIE_TOOL_LIMIT",
+    readonly code:
+      "INVALID_TOOL_ARGUMENTS" | "GENIE_TIMEOUT" | "GENIE_TOOL_LIMIT",
     readonly mutationDispatched: boolean,
     message?: string,
   ) {
@@ -79,6 +108,8 @@ export class ToolLoopError extends Error {
 }
 
 export interface RunToolLoopInput {
+  onStep?: (result: ToolLoopStepResult) => void;
+  onAttempt?: (attempt: Attempt) => void;
   providers: readonly ConversationToolProvider[];
   instructions: string;
   messages: readonly NeutralMessage[];
@@ -119,7 +150,10 @@ export function toolSetToSpecs(tools: ToolSet): ToolSpec[] {
     const rec = entry as unknown as {
       description?: string;
       inputSchema?: z.ZodTypeAny;
-      execute?: (args: Record<string, unknown>, opts?: unknown) => Promise<Record<string, unknown>>;
+      execute?: (
+        args: Record<string, unknown>,
+        opts?: unknown,
+      ) => Promise<Record<string, unknown>>;
     };
     if (!rec.inputSchema || !rec.execute) {
       throw new Error(`Tool ${name} is missing inputSchema or execute`);
@@ -141,8 +175,12 @@ type JsonSchemaNode = Record<string, unknown>;
  * compatible with both Gemini `functionDeclarations` and OpenAI-style `tools`.
  * Authoritative validation ALWAYS runs locally via `inputSchema.safeParse()`.
  */
-export function zodToToolJsonSchema(schema: z.ZodTypeAny, forGemini: boolean): JsonSchemaNode {
-  const t = (kind: string) => (forGemini ? kind.toUpperCase() : kind.toLowerCase());
+export function zodToToolJsonSchema(
+  schema: z.ZodTypeAny,
+  forGemini: boolean,
+): JsonSchemaNode {
+  const t = (kind: string) =>
+    forGemini ? kind.toUpperCase() : kind.toLowerCase();
   const def = schema._def as {
     typeName?: string;
     innerType?: z.ZodTypeAny;
@@ -183,7 +221,10 @@ export function zodToToolJsonSchema(schema: z.ZodTypeAny, forGemini: boolean): J
       for (const [key, field] of Object.entries(shape)) {
         properties[key] = zodToToolJsonSchema(field, forGemini);
         const fieldDef = field._def as { typeName?: string };
-        if (fieldDef.typeName !== "ZodOptional" && fieldDef.typeName !== "ZodDefault") {
+        if (
+          fieldDef.typeName !== "ZodOptional" &&
+          fieldDef.typeName !== "ZodDefault"
+        ) {
           required.push(key);
         }
       }
@@ -200,7 +241,10 @@ export function zodToToolJsonSchema(schema: z.ZodTypeAny, forGemini: boolean): J
       const discriminator = def.discriminator ?? "operation";
       for (const option of def.options ?? []) {
         const optSchema = zodToToolJsonSchema(option, forGemini);
-        const props = (optSchema.properties ?? {}) as Record<string, JsonSchemaNode>;
+        const props = (optSchema.properties ?? {}) as Record<
+          string,
+          JsonSchemaNode
+        >;
         for (const [k, v] of Object.entries(props)) {
           if (k === discriminator && Array.isArray(v.enum)) {
             opValues.push(...v.enum.map(String));
@@ -228,16 +272,21 @@ export function createGeminiToolLoopProvider(
   modelId: string,
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
 ): ConversationToolProvider {
+  const schemas = new WeakMap<z.ZodTypeAny, JsonSchemaNode>();
   return {
     name: "gemini",
     modelId,
     supportsToolCalling: true,
     isConfigured: () => Boolean(apiKey),
     async step(input) {
-      if (!apiKey) throw new ProviderCallError("gemini", 401, false, null, "auth");
+      if (!apiKey)
+        throw new ProviderCallError("gemini", 401, false, null, "auth");
       input.onRequest?.();
 
-      const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = [];
+      const contents: Array<{
+        role: string;
+        parts: Array<Record<string, unknown>>;
+      }> = [];
       for (const msg of input.messages) {
         if (msg.role === "user") {
           contents.push({ role: "user", parts: [{ text: msg.content }] });
@@ -250,7 +299,9 @@ export function createGeminiToolLoopProvider(
                 name: tc.name,
                 args: isRecord(tc.rawArgs) ? tc.rawArgs : {},
               },
-              ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
+              ...(tc.thoughtSignature
+                ? { thoughtSignature: tc.thoughtSignature }
+                : {}),
             });
           }
           if (parts.length) contents.push({ role: "model", parts });
@@ -262,7 +313,11 @@ export function createGeminiToolLoopProvider(
             },
           };
           const prev = contents[contents.length - 1];
-          if (prev && prev.role === "user" && prev.parts.some((p) => "functionResponse" in p)) {
+          if (
+            prev &&
+            prev.role === "user" &&
+            prev.parts.some((p) => "functionResponse" in p)
+          ) {
             prev.parts.push(part);
           } else {
             contents.push({ role: "user", parts: [part] });
@@ -270,39 +325,43 @@ export function createGeminiToolLoopProvider(
         }
       }
 
-      const functionDeclarations = input.tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        parameters: zodToToolJsonSchema(t.inputSchema, true),
-      }));
+      const functionDeclarations = input.tools.map((t) => {
+        const schema = t.inputSchema;
+        const parameters =
+          schemas.get(schema) ?? zodToToolJsonSchema(schema, true);
+        schemas.set(schema, parameters);
+        return { name: t.name, description: t.description, parameters };
+      });
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
       let res: Response;
       try {
+        const body = JSON.stringify({
+          systemInstruction: { parts: [{ text: input.instructions }] },
+          contents,
+          ...(functionDeclarations.length
+            ? {
+                tools: [{ functionDeclarations }],
+                toolConfig: {
+                  functionCallingConfig: {
+                    mode: input.toolChoice === "required" ? "ANY" : "AUTO",
+                  },
+                },
+              }
+            : {}),
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: input.maxOutputTokens,
+          },
+        });
+        input.onBytes?.(Buffer.byteLength(body));
         res = await fetchFn(url, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": apiKey,
           },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: input.instructions }] },
-            contents,
-            ...(functionDeclarations.length
-              ? {
-                  tools: [{ functionDeclarations }],
-                  toolConfig: {
-                    functionCallingConfig: {
-                      mode: input.toolChoice === "required" ? "ANY" : "AUTO",
-                    },
-                  },
-                }
-              : {}),
-            generationConfig: {
-              temperature: 0,
-              maxOutputTokens: input.maxOutputTokens,
-            },
-          }),
+          body,
           signal: input.abortSignal,
         });
       } catch (err) {
@@ -310,14 +369,24 @@ export function createGeminiToolLoopProvider(
       }
 
       if (!res.ok) {
-        throw classifyHttpStatus("gemini", res.status, parseRetryAfter(res.headers));
+        throw classifyHttpStatus(
+          "gemini",
+          res.status,
+          parseRetryAfter(res.headers),
+        );
       }
 
       let rawBody: unknown;
       try {
         rawBody = await res.json();
       } catch {
-        throw new ProviderCallError("gemini", res.status, false, null, "malformed");
+        throw new ProviderCallError(
+          "gemini",
+          res.status,
+          false,
+          null,
+          "malformed",
+        );
       }
 
       const parsed = z
@@ -351,13 +420,22 @@ export function createGeminiToolLoopProvider(
             .object({
               promptTokenCount: z.number().optional(),
               candidatesTokenCount: z.number().optional(),
+              totalTokenCount: z.number().optional(),
+              thoughtsTokenCount: z.number().optional(),
+              cachedContentTokenCount: z.number().optional(),
             })
             .optional(),
         })
         .safeParse(rawBody);
 
       if (!parsed.success || !parsed.data.candidates?.length) {
-        throw new ProviderCallError("gemini", res.status, false, null, "malformed");
+        throw new ProviderCallError(
+          "gemini",
+          res.status,
+          false,
+          null,
+          "malformed",
+        );
       }
 
       const candidate = parsed.data.candidates[0]!;
@@ -375,7 +453,9 @@ export function createGeminiToolLoopProvider(
             id: `gemini-call-${++callIdx}`,
             name: part.functionCall.name,
             rawArgs: part.functionCall.args ?? {},
-            ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+            ...(part.thoughtSignature
+              ? { thoughtSignature: part.thoughtSignature }
+              : {}),
           });
         }
       }
@@ -385,6 +465,12 @@ export function createGeminiToolLoopProvider(
         toolCalls,
         inputTokens: parsed.data.usageMetadata?.promptTokenCount ?? 0,
         outputTokens: parsed.data.usageMetadata?.candidatesTokenCount ?? 0,
+        totalTokens: parsed.data.usageMetadata?.totalTokenCount,
+        thoughtTokens: parsed.data.usageMetadata?.thoughtsTokenCount,
+        cachedTokens: parsed.data.usageMetadata?.cachedContentTokenCount,
+        missingUsage:
+          parsed.data.usageMetadata?.promptTokenCount == null ||
+          parsed.data.usageMetadata.candidatesTokenCount == null,
         finishReason: candidate.finishReason ?? "STOP",
       };
     },
@@ -403,8 +489,16 @@ export function createSarvamToolLoopProvider(
     supportsToolCalling: enabled,
     isConfigured: () => Boolean(apiKey) && enabled,
     async step(input) {
-      if (!apiKey) throw new ProviderCallError("sarvam", 401, false, null, "auth");
-      if (!enabled) throw new ProviderCallError("sarvam", undefined, false, null, "malformed");
+      if (!apiKey)
+        throw new ProviderCallError("sarvam", 401, false, null, "auth");
+      if (!enabled)
+        throw new ProviderCallError(
+          "sarvam",
+          undefined,
+          false,
+          null,
+          "malformed",
+        );
       input.onRequest?.();
 
       const messages: Array<Record<string, unknown>> = [
@@ -424,7 +518,9 @@ export function createSarvamToolLoopProvider(
                     type: "function",
                     function: {
                       name: tc.name,
-                      arguments: JSON.stringify(isRecord(tc.rawArgs) ? tc.rawArgs : {}),
+                      arguments: JSON.stringify(
+                        isRecord(tc.rawArgs) ? tc.rawArgs : {},
+                      ),
                     },
                   })),
                 }
@@ -475,14 +571,24 @@ export function createSarvamToolLoopProvider(
       }
 
       if (!res.ok) {
-        throw classifyHttpStatus("sarvam", res.status, parseRetryAfter(res.headers));
+        throw classifyHttpStatus(
+          "sarvam",
+          res.status,
+          parseRetryAfter(res.headers),
+        );
       }
 
       let rawBody: unknown;
       try {
         rawBody = await res.json();
       } catch {
-        throw new ProviderCallError("sarvam", res.status, false, null, "malformed");
+        throw new ProviderCallError(
+          "sarvam",
+          res.status,
+          false,
+          null,
+          "malformed",
+        );
       }
 
       const parsed = z
@@ -518,7 +624,13 @@ export function createSarvamToolLoopProvider(
         .safeParse(rawBody);
 
       if (!parsed.success || !parsed.data.choices?.length) {
-        throw new ProviderCallError("sarvam", res.status, false, null, "malformed");
+        throw new ProviderCallError(
+          "sarvam",
+          res.status,
+          false,
+          null,
+          "malformed",
+        );
       }
 
       const choice = parsed.data.choices[0]!;
@@ -526,9 +638,17 @@ export function createSarvamToolLoopProvider(
       for (const [idx, tc] of (choice.message.tool_calls ?? []).entries()) {
         let rawArgs: unknown;
         try {
-          rawArgs = tc.function.arguments.trim() ? JSON.parse(tc.function.arguments) : {};
+          rawArgs = tc.function.arguments.trim()
+            ? JSON.parse(tc.function.arguments)
+            : {};
         } catch {
-          throw new ProviderCallError("sarvam", res.status, false, null, "malformed");
+          throw new ProviderCallError(
+            "sarvam",
+            res.status,
+            false,
+            null,
+            "malformed",
+          );
         }
         toolCalls.push({
           id: tc.id ?? `sarvam-call-${idx + 1}`,
@@ -559,7 +679,8 @@ export function createGroqToolLoopProvider(
     supportsToolCalling: true,
     isConfigured: () => Boolean(apiKey),
     async step(input) {
-      if (!apiKey) throw new ProviderCallError("groq", 401, false, null, "auth");
+      if (!apiKey)
+        throw new ProviderCallError("groq", 401, false, null, "auth");
 
       const groq = createGroq({
         apiKey,
@@ -590,7 +711,9 @@ export function createGroqToolLoopProvider(
             return {
               role: "assistant" as const,
               content: [
-                ...(msg.content ? [{ type: "text" as const, text: msg.content }] : []),
+                ...(msg.content
+                  ? [{ type: "text" as const, text: msg.content }]
+                  : []),
                 ...msg.toolCalls.map((tc) => ({
                   type: "tool-call" as const,
                   toolCallId: tc.id,
@@ -609,7 +732,10 @@ export function createGroqToolLoopProvider(
               type: "tool-result" as const,
               toolCallId: msg.toolCallId,
               toolName: msg.name,
-              output: { type: "json" as const, value: msg.result as Record<string, never> },
+              output: {
+                type: "json" as const,
+                value: msg.result as Record<string, never>,
+              },
             },
           ],
         };
@@ -651,8 +777,12 @@ export function createGroqToolLoopProvider(
  * once any state-mutating tool has been dispatched, provider failover and replay
  * are strictly prohibited.
  */
-export async function runConversationToolLoop(input: RunToolLoopInput): Promise<RunToolLoopResult> {
-  const configured = input.providers.filter((p) => p.isConfigured() && p.supportsToolCalling);
+export async function runConversationToolLoop(
+  input: RunToolLoopInput,
+): Promise<RunToolLoopResult> {
+  const configured = input.providers.filter(
+    (p) => p.isConfigured() && p.supportsToolCalling,
+  );
   if (!configured.length) {
     throw new ProviderCallError("gemini", 401, false, null, "auth");
   }
@@ -666,35 +796,56 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
     let lastMutatingTool: string | undefined;
     let steps = 0;
     let toolCalls = 0;
-    let lastCalls = -1;
     let inputTokens = 0;
     let outputTokens = 0;
     let finalText = "";
     let failedBeforeMutation = false;
+    let correctedSelection = false;
 
     while (steps < input.maxSteps) {
       if (input.abortSignal.aborted) {
         throw new ToolLoopError("GENIE_TIMEOUT", mutationDispatched);
       }
 
+      const offered = input.tools.filter((t) => !t.enabled || t.enabled());
       const maxAttempts = mutationDispatched ? 1 : 2;
       let stepResult: ToolLoopStepResult | undefined;
       let stepError: ProviderCallError | undefined;
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const started = Date.now();
+        const metric: Attempt = {
+          step: steps + 1,
+          attempt,
+          queueMs: 0,
+          providerMs: 0,
+          retryMs: 0,
+        };
         let release: (() => void) | undefined;
         try {
-          release = await defaultProviderLimiter.acquire(provider.name, input.abortSignal);
+          release = await defaultProviderLimiter.acquire(
+            provider.name,
+            input.abortSignal,
+          );
+          metric.queueMs = Date.now() - started;
           stepResult = await provider.step({
+            onBytes: (n) => {
+              metric.bytes = n;
+            },
             instructions: input.instructions,
             messages: loopMessages,
-            tools: input.tools,
-            toolChoice: steps === 0 ? input.toolChoice : "auto",
+            tools: offered,
+            toolChoice: offered.some((t) => t.terminal)
+              ? "required"
+              : steps === 0
+                ? input.toolChoice
+                : "auto",
             maxOutputTokens: input.maxOutputTokens,
             abortSignal: input.abortSignal,
             onRequest: input.onRequest,
           });
+          metric.providerMs = Date.now() - started - metric.queueMs;
+          input.onStep?.(stepResult);
           safeProviderLog("tool_provider_success", {
             provider: provider.name,
             modelId: provider.modelId,
@@ -703,10 +854,13 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
           stepError = undefined;
           break;
         } catch (rawErr) {
+          metric.providerMs = Date.now() - started - metric.queueMs;
           if (input.abortSignal.aborted) {
             throw new ToolLoopError("GENIE_TIMEOUT", mutationDispatched);
           }
           const err = classifyUnknownError(provider.name, rawErr);
+          metric.category = err.category;
+          metric.status = err.statusCode;
           stepError = err;
           lastError = err;
           safeProviderLog("tool_provider_failover", {
@@ -714,24 +868,45 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
             modelId: provider.modelId,
             elapsedMs: Date.now() - started,
             category: err.category,
-            ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
+            ...(err.statusCode !== undefined
+              ? { statusCode: err.statusCode }
+              : {}),
           });
-          if (mutationDispatched || !err.retryable || attempt >= maxAttempts) break;
+          if (mutationDispatched || !err.retryable || attempt >= maxAttempts)
+            break;
           if (err.retryAfterMs !== null && err.retryAfterMs > 15_000) break;
           const waitMs = computeBackoffMs(attempt - 1, err.retryAfterMs);
-          await new Promise((r) => setTimeout(r, waitMs));
+          release?.();
+          release = undefined;
+          const waiting = Date.now();
+          try {
+            await delay(waitMs, undefined, { signal: input.abortSignal });
+          } finally {
+            metric.retryMs = Date.now() - waiting;
+          }
         } finally {
           release?.();
+          input.onAttempt?.(metric);
         }
       }
 
       if (stepError || !stepResult) {
         if (mutationDispatched) {
           // NEVER fail over or replay after a state-mutating tool has been dispatched.
-          throw Object.assign(stepError ?? new ProviderCallError(provider.name, undefined, false, null, "server"), {
-            mutationDispatched: true,
-            lastMutatingTool,
-          });
+          throw Object.assign(
+            stepError ??
+              new ProviderCallError(
+                provider.name,
+                undefined,
+                false,
+                null,
+                "server",
+              ),
+            {
+              mutationDispatched: true,
+              lastMutatingTool,
+            },
+          );
         }
         failedBeforeMutation = true;
         break;
@@ -742,6 +917,12 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
       outputTokens += stepResult.outputTokens;
 
       if (stepResult.toolCalls.length === 0) {
+        if (offered.some((t) => t.terminal))
+          throw new ToolLoopError(
+            "INVALID_TOOL_ARGUMENTS",
+            mutationDispatched,
+            "Missing verified selection",
+          );
         if (stepResult.text && !mutationDispatched) {
           finalText = stepResult.text;
           input.onTextDelta?.(stepResult.text);
@@ -766,19 +947,54 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
         toolCalls: stepResult.toolCalls,
       });
 
+      let terminal = false;
       for (const tc of stepResult.toolCalls) {
         if (toolCalls >= input.maxToolCalls) break;
 
         // Enforce allowlist independently of model output (never allow invented/disallowed tools).
         const spec = toolMap.get(tc.name);
-        if (!spec) {
-          throw new ToolLoopError("INVALID_TOOL_ARGUMENTS", mutationDispatched, `Tool ${tc.name} is not allowed`);
+        if (
+          !spec ||
+          !offered.includes(spec) ||
+          (spec.terminal && stepResult.toolCalls.length !== 1)
+        ) {
+          throw new ToolLoopError(
+            "INVALID_TOOL_ARGUMENTS",
+            mutationDispatched,
+            `Tool ${tc.name} is not allowed`,
+          );
         }
 
         // Validate every tool argument against the original Zod schema before execution.
         const validated = spec.inputSchema.safeParse(tc.rawArgs);
-        if (!validated.success) {
-          throw new ToolLoopError("INVALID_TOOL_ARGUMENTS", mutationDispatched);
+        if (
+          !validated.success ||
+          (spec.validateSelection && !spec.validateSelection(validated.data))
+        ) {
+          if (
+            !spec.terminal ||
+            !spec.invalidSelection ||
+            mutationDispatched ||
+            MUTATING_TOOLS.has(tc.name)
+          )
+            throw new ToolLoopError(
+              "INVALID_TOOL_ARGUMENTS",
+              mutationDispatched,
+            );
+          toolCalls++;
+          const retry =
+            !correctedSelection &&
+            steps < input.maxSteps &&
+            toolCalls < input.maxToolCalls;
+          correctedSelection = true;
+          loopMessages.push({
+            role: "tool",
+            toolCallId: tc.id,
+            name: tc.name,
+            result: spec.invalidSelection(retry),
+          });
+          terminal = !retry;
+          break;
         }
 
         const isMutating = MUTATING_TOOLS.has(tc.name);
@@ -788,7 +1004,9 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
           input.onMutationDispatched?.(tc.name);
         }
 
-        const result = await spec.execute(validated.data as Record<string, unknown>);
+        const result = await spec.execute(
+          validated.data as Record<string, unknown>,
+        );
         toolCalls++;
         loopMessages.push({
           role: "tool",
@@ -797,12 +1015,12 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
           result,
         });
 
-        if (mutationDispatched || toolCalls >= input.maxToolCalls) break;
+        terminal = Boolean(spec.terminal);
+        if (terminal || mutationDispatched || toolCalls >= input.maxToolCalls)
+          break;
       }
 
-      const repeated = toolCalls === lastCalls;
-      lastCalls = toolCalls;
-      if (mutationDispatched || repeated || toolCalls >= input.maxToolCalls) {
+      if (terminal || mutationDispatched || toolCalls >= input.maxToolCalls) {
         return {
           text: finalText,
           mutated: mutationDispatched,
@@ -834,5 +1052,8 @@ export async function runConversationToolLoop(input: RunToolLoopInput): Promise<
     }
   }
 
-  throw lastError ?? new ProviderCallError("gemini", undefined, false, null, "server");
+  throw (
+    lastError ??
+    new ProviderCallError("gemini", undefined, false, null, "server")
+  );
 }

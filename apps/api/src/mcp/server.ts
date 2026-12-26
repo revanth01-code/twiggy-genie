@@ -42,12 +42,19 @@ export function createMcpServer(user: SafetyUser): McpServer {
     {
       title: "Search restaurants",
       description:
-        "Discover in the saved city. Use cuisine for cuisines, query for literal dish or restaurant names. Default 3 restaurants per page, up to 5 dish samples each. Use get_menu for a specific dish at a named branch. Input max_price uses rupees. Divide output pricePaise by 100 for display. No cart changes. Use only open restaurants for ordering.",
+        "Discover in the saved city. Use cuisine for cuisines. Set match=dish or restaurant to restrict literal query (default any). matchedBy identifies the source. Default 3 restaurants per page, up to 5 dish samples each. Use get_menu for a specific dish at a named branch. Input max_price uses rupees. Divide output pricePaise by 100 for display. No cart changes. Use only open restaurants for ordering.",
       annotations: read,
       outputSchema: envelope(searchOutput),
       inputSchema: z
         .object({
           ...filters,
+          suggest_names: z
+            .boolean()
+            .optional()
+            .describe(
+              "For open dish searches only, explain empty results and return eligible labels for correcting a literal query.",
+            ),
+          match: z.enum(["any", "dish", "restaurant"]).optional(),
           city: z.string().describe("Omit to use the delivery city").optional(),
           cuisine: z
             .string()
@@ -126,6 +133,7 @@ export function createMcpServer(user: SafetyUser): McpServer {
     },
   );
 
+  const expected_version = z.number().int().nonnegative().optional();
   server.registerTool(
     "add_to_cart",
     {
@@ -136,6 +144,7 @@ export function createMcpServer(user: SafetyUser): McpServer {
       outputSchema: envelope(cartOutput),
       inputSchema: z
         .object({
+          expected_version,
           dish_id: z.string().regex(/^D\d{4}$/),
           quantity: z.number().int().min(1).max(20),
         })
@@ -143,7 +152,12 @@ export function createMcpServer(user: SafetyUser): McpServer {
     },
     async (args) => {
       try {
-        const result = await addCartItem(user, args.dish_id, args.quantity);
+        const result = await addCartItem(
+          user,
+          args.dish_id,
+          args.quantity,
+          args.expected_version,
+        );
         return mcpSuccess(
           z.object(cartOutput).parse({ success: true, cart: result }),
         );
@@ -340,6 +354,7 @@ export function createMcpServer(user: SafetyUser): McpServer {
       outputSchema: envelope(cartOutput),
       inputSchema: z
         .object({
+          expected_version,
           operation: z.enum(["set_quantity", "remove", "swap", "clear"]),
           dish_id: z
             .string()
@@ -359,7 +374,8 @@ export function createMcpServer(user: SafetyUser): McpServer {
     },
     async (args) => {
       try {
-        const validated = updateCartSchema.safeParse(args);
+        const { expected_version: version, ...change } = args;
+        const validated = updateCartSchema.safeParse(change);
         if (!validated.success) {
           throw validated.error;
         }
@@ -369,17 +385,19 @@ export function createMcpServer(user: SafetyUser): McpServer {
             user,
             validated.data.dish_id,
             validated.data.quantity,
+            version,
           );
         else if (validated.data.operation === "remove")
-          result = await removeCartItem(user, validated.data.dish_id);
+          result = await removeCartItem(user, validated.data.dish_id, version);
         else if (validated.data.operation === "swap")
           result = await swapCartItem(
             user,
             validated.data.old_dish_id,
             validated.data.new_dish_id,
             validated.data.quantity,
+            version,
           );
-        else result = await clearCart(user);
+        else result = await clearCart(user, version);
         return mcpSuccess(
           z.object(cartOutput).parse({ success: true, cart: result }),
         );
@@ -398,6 +416,7 @@ export function createMcpServer(user: SafetyUser): McpServer {
       annotations: write,
       outputSchema: envelope(cartOutput),
       inputSchema: constraintsSchema.extend({
+        expected_version,
         max_total: constraintsSchema.shape.max_total.describe(
           "Whole rupees for the entire cart. For ₹450 send 450.",
         ),
@@ -407,7 +426,8 @@ export function createMcpServer(user: SafetyUser): McpServer {
     },
     async (args) => {
       try {
-        const result = await setCartConstraints(user, args);
+        const { expected_version: version, ...limits } = args;
+        const result = await setCartConstraints(user, limits, version);
         return mcpSuccess(
           z.object(cartOutput).parse({ success: true, cart: result }),
         );

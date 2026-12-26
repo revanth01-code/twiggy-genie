@@ -38,9 +38,13 @@ CONFIRMATION_TTL_SECONDS=300
 HIGH_VALUE_THRESHOLD_PAISE=200000
 DELIVERY_SPEED_KMH=20
 ENABLE_ORDER_SIMULATOR=true
-GROQ_API_KEY=<dashboard-secret>
-LLM_MODEL=openai/gpt-oss-20b
-ENABLE_GENIE=false
+GEMINI_API_KEY=<dashboard-secret>
+GEMINI_MODEL=gemini-3.5-flash-lite
+ENABLE_GENIE=true
+GENIE_SIMPLE_AGENT=true
+SEMANTIC_PROVIDER_ORDER=gemini
+CONVERSATION_TOOL_PROVIDER_ORDER=gemini
+SARVAM_TOOL_CALLING_ENABLED=false
 GENIE_MAX_TOOL_CALLS=8
 GENIE_MAX_STEPS=8
 GENIE_REQUEST_TIMEOUT_MS=90000
@@ -61,11 +65,16 @@ Set `sslmode=verify-full` on both PostgreSQL connection URLs. Preserve all provi
 
 Reuse the existing Neon database and branch. Never run `prisma migrate reset` or seed destructively.
 
-Before a future deployment, apply migrations manually from a trusted environment:
+Compare the Render database branch with the verified branch privately. The checked branch already has all four migrations and the complete catalogue. Skip both writes on that branch. For a new database only, confirm the direct and pooled URLs point to the same intended branch. Run the following from the repository root with Node 24 and pnpm 10.30.0. Review pending migrations before applying them.
 
 ```powershell
+pnpm db:generate
 pnpm db:migrate:deploy
+pnpm db:seed
+pnpm db:verify
 ```
+
+Seeding inserts missing IDs with duplicate skipping. It does not repair an existing conflicting record. Never reset the database.
 
 Free Render does not require migration execution during service startup. Normal startup does not seed the catalogue.
 
@@ -119,9 +128,11 @@ The simulator recovers unfinished orders after startup. It schedules persisted `
 
 Set `MCP_DIAGNOSTICS=true` temporarily when diagnosing MCP or simulator latency. It emits correlated request IDs, operation names, safe error types and elapsed times without recording request bodies, tokens or user identifiers.
 
-## Cloudflare Pages configuration for Phase 7
+## Cloudflare Pages
 
-No deployment was performed. The existing public Render API does not yet include the local Genie revisions. Update and verify the API separately before a future Pages release.
+For the fastest path, use [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) after approval. In Workers & Pages, choose Create application, Get started under Pages, then Drag and drop your files. Upload the static export with index.html at the archive root. A direct-upload project cannot switch to Git integration later. For a Git-connected build instead, use the settings below.
+
+On the existing Render service, check the linked repository and branch, turn off automatic deployments before pushing and use the [Save only](https://render.com/docs/configure-environment-variables) option for environment edits. Do not create a second service. After release approval and Pages upload, set FRONTEND_URL to the actual HTTPS origin, save and manually deploy the approved revision. Do not assume that editing render.yaml updates an existing service. The previous hosted version had no chat route.
 
 - Repository root as working directory, Node 24.24.0 and pnpm 10.30.0.
 - Build with `pnpm install --frozen-lockfile && pnpm --filter @twiggy/shared build && pnpm build:web`.

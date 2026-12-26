@@ -3,13 +3,22 @@ import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { CommerceError } from "../common/errors.js";
 
-export const chatInputSchema = z.object({
+const chatTurn = z.object({
   conversationId: z.string().uuid(),
   selection:selectionSchema.optional(),
   previewVersion: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(4000),
   clientMessageId: z.string().trim().min(1).max(128)
 }).strict();
+
+// The button supplies only an opaque proposal ID. Free text, selection and
+// checkout credentials must never ride along with a change approval.
+export const chatInputSchema = z.union([
+  chatTurn.extend({ actionId: z.never().optional() }),
+  chatTurn.pick({ conversationId:true, clientMessageId:true })
+    .extend({ actionId: z.string().uuid() }).strict()
+    .transform(input=>({...input,message:"Approve change",selection:undefined,previewVersion:undefined}))
+]);
 
 export async function createConversation(userId: string) {
   return prisma.genieConversation.create({

@@ -24,6 +24,7 @@ export interface Environment {
   sarvamToolCallingEnabled: boolean;
   genieSimpleAgent: boolean;
   enableGenie: boolean;
+  enableEvalToken: boolean;
   genieMaxToolCalls: number;
   genieMaxSteps: number;
   genieRequestTimeoutMs: number;
@@ -97,7 +98,7 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
     groqApiKey: overrides.GROQ_API_KEY,
     llmModel: overrides.LLM_MODEL ?? "openai/gpt-oss-20b",
     geminiApiKey: overrides.GEMINI_API_KEY ?? overrides.GOOGLE_GENERATIVE_AI_API_KEY,
-    geminiModel: overrides.GEMINI_MODEL ?? "gemini-2.5-flash",
+    geminiModel: overrides.GEMINI_MODEL ?? ((overrides.GENIE_SIMPLE_AGENT ?? "false").toLowerCase() === "true" ? "gemini-3.5-flash-lite" : "gemini-2.5-flash"),
     sarvamApiKey: overrides.SARVAM_API_KEY,
     sarvamModel: overrides.SARVAM_MODEL ?? "sarvam-105b",
     semanticProviderOrder: parseProviderOrder(
@@ -111,6 +112,7 @@ export function readEnvironment(overrides: Partial<NodeJS.ProcessEnv> = process.
     genieSimpleAgent:
       (overrides.GENIE_SIMPLE_AGENT ?? "false").toLowerCase() === "true",
     enableGenie: (overrides.ENABLE_GENIE ?? "false").toLowerCase() === "true",
+    enableEvalToken: (overrides.ENABLE_EVAL_TOKEN ?? "true").toLowerCase() === "true",
     genieMaxToolCalls,
     genieMaxSteps,
     genieRequestTimeoutMs,

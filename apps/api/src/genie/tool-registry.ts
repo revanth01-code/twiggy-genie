@@ -9,6 +9,7 @@ export function createGenieToolRegistry(call: ToolCall): ToolSet {
     search_restaurants: tool({
       description: "Search real restaurants and eligible dishes.",
       inputSchema: z.strictObject({
+        match: z.enum(["dish","restaurant"]).optional(),
         city: z.string().optional(),
         query: z.string().optional(),
         cuisine: z.string().optional(),
@@ -38,6 +39,8 @@ export function createGenieToolRegistry(call: ToolCall): ToolSet {
         min_spice_level: z.number().int().min(0).max(5).optional(),
         max_spice_level: z.number().int().min(0).max(5).optional(),
         min_rating: z.number().min(0).max(5).optional(),
+        page: z.number().int().positive().optional(),
+        limit: z.number().int().positive().max(100).optional(),
         include_ineligible: z.boolean().optional()
       }),
       execute: async (args) => call("get_menu", args)

@@ -78,7 +78,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await registerHealthRoutes(app);
   await registerAuthRoutes(app);
-  await registerEvalRoutes(app);
+  if (env.enableEvalToken) await registerEvalRoutes(app);
   await registerRestaurantRoutes(app);
   await registerMenuRoutes(app);
   await registerCartRoutes(app);

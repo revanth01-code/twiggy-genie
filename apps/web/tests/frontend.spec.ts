@@ -14,6 +14,9 @@ const shot = async (p: Page, name: string) => {
     animations: "disabled",
   });
 };
+const placementText = process.env.SIMPLE_AGENT_E2E === "true"
+  ? "Your order has been placed."
+  : "Your order was placed successfully.";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 const fits = async (p: Page) =>
@@ -101,17 +104,20 @@ test("profile, login, catalogue, cart editing, approval and history", async ({
   await button(p, "Approve first step").click();
   await expect(button(p, "Confirm again & place order")).toBeEnabled();
   await expect(
-    p.getByRole("log").getByText("Your order was placed successfully."),
+    p.getByRole("log").getByText(placementText),
   ).toHaveCount(0);
+  const receipt = p.getByRole("log").getByRole("link", { name: /^Track order/ });
+  await expect(receipt).toHaveCount(0);
   await button(p, "Confirm again & place order").click();
+  await expect(receipt).toHaveCount(1);
   await expect(
-    p.getByRole("log").getByText("Your order was placed successfully."),
+    p.getByRole("log").getByText(placementText),
   ).toBeVisible();
   await button(p, "New chat").click();
   await expect(p.locator(".welcome")).toBeVisible();
   await p.locator(".history button").first().click();
   await expect(
-    p.getByRole("log").getByText("Your order was placed successfully."),
+    p.getByRole("log").getByText(placementText),
   ).toBeVisible();
   await p.setViewportSize({ width: 375, height: 812 });
   await button(p, "Open cart").click();
@@ -128,6 +134,35 @@ test("profile, login, catalogue, cart editing, approval and history", async ({
   await expect(p.getByLabel("Email")).toBeVisible();
   await expect(p.locator(".history")).toHaveCount(0);
   await expect(p.getByText("Asha Rao")).toHaveCount(0);
+});
+
+test("simple agent cards, change approval and separate checkout", async ({
+  page: p,
+}) => {
+  test.skip(
+    process.env.SIMPLE_AGENT_E2E !== "true",
+    "Requires the simple agent with a controlled Gemini fixture",
+  );
+  await account(p);
+  await send(p, "Show the Mysore Masala Dosa at R085 under ₹300");
+  const card = p.locator(".choice").filter({ hasText: "D2114" });
+  await expect(card).toContainText("₹272");
+  await card.getByRole("button").click();
+  const approve = button(p, "Approve change");
+  await expect(approve).toBeVisible();
+  await expect(p.getByText("Your cart is empty")).toBeVisible();
+  await expect(button(p, "Confirm order")).toHaveCount(0);
+  await approve.click();
+  await expect(p.locator(".stepper")).toHaveText("1");
+  await expect(approve).toHaveCount(0);
+  await expect(p.getByRole("log")).toContainText("Cart total ₹272");
+  await button(p, "Preview order").click();
+  await expect(button(p, "Confirm order")).toBeEnabled();
+  await expect(p.getByRole("log").getByRole("link", { name: /^Track order/ })).toHaveCount(0);
+  await expect(p.getByText(placementText)).toHaveCount(
+    0,
+  );
+  await fits(p);
 });
 
 test("real AI browser order (Gemini primary)", async ({ page: p }) => {
@@ -191,7 +226,7 @@ test("real AI browser order (Gemini primary)", async ({ page: p }) => {
     }
   });
   await expect(
-    p.getByRole("log").getByText("Your order was placed successfully."),
+    p.getByRole("log").getByText(placementText),
   ).toBeVisible();
   expect(calls).toHaveLength(1);
   await expect(
@@ -253,7 +288,7 @@ test("stream error, typed approval, interrupted placement and isolated account",
   await send(p, "Yes, place the order.");
   await expect(p.locator(".notice")).toContainText("interrupted");
   await expect(
-    p.getByRole("log").getByText("Your order was placed successfully."),
+    p.getByRole("log").getByText(placementText),
   ).toBeVisible();
   expect(placements).toBe(1);
   await expect(p.getByText("Your cart is empty")).toBeVisible();
@@ -398,7 +433,7 @@ test("mobile recommendations, safe formatting and selection without consent", as
   await card.getByRole("button").click();
   expect((await selection).postDataJSON().selection.dishId).toMatch(/^D\d{4}$/);
   await expect(p.locator(".messages .summary").last()).toContainText(name);
-  await expect(p.getByText("Your order was placed successfully.")).toHaveCount(
+  await expect(p.getByText(placementText)).toHaveCount(
     0,
   );
   await fits(p);

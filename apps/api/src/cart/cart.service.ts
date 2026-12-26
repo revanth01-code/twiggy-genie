@@ -177,7 +177,12 @@ function validateSpice(level: number, constraints: CartConstraints) {
   }
 }
 
-export async function addCartItem(user: SafetyUser, dishId: string, quantity: number) {
+function checkVersion(cart: { version: number } | null, expected?: number) {
+  if (expected !== undefined && (cart?.version ?? 0) !== expected)
+    throw new CommerceError("CART_CHANGED", "Cart changed since approval was requested", 409);
+}
+
+export async function addCartItem(user: SafetyUser, dishId: string, quantity: number, expectedVersion?: number) {
   validateQuantity(quantity);
   return serialize(() => prisma.$transaction(async (tx) => {
     const dish = await tx.dish.findUnique({
@@ -195,6 +200,7 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
     const current = await tx.cart.findUnique({
       where: {userId:user.id}, include:{items:{where:{dishId}, select:{quantity:true}}}
     });
+    checkVersion(current, expectedVersion);
     if (current?.restaurantId && current.restaurantId !== dish.restaurantId) {
       throw new CommerceError("CART_RESTAURANT_MISMATCH", "Cart belongs to another restaurant", 409);
     }
@@ -239,13 +245,14 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
-export async function updateCartItem(user: SafetyUser, dishId: string, quantity: number) {
+export async function updateCartItem(user: SafetyUser, dishId: string, quantity: number, expectedVersion?: number) {
   validateQuantity(quantity);
   return serialize(() => prisma.$transaction(async (tx) => {
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { restaurant: true, items: { include: { dish: { include: { restaurant: true } } } } }
     });
+    checkVersion(cart, expectedVersion);
     if (!cart) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
     const item = cart.items.find((entry) => entry.dishId === dishId);
     if (!item) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
@@ -286,12 +293,13 @@ export async function updateCartItem(user: SafetyUser, dishId: string, quantity:
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
-export async function removeCartItem(user: SafetyUser, dishId: string) {
+export async function removeCartItem(user: SafetyUser, dishId: string, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { items: true }
     });
+    checkVersion(cart, expectedVersion);
     if (!cart) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
     const item = cart.items.find((entry) => entry.dishId === dishId);
     if (!item) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
@@ -315,9 +323,10 @@ export async function removeCartItem(user: SafetyUser, dishId: string) {
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
-export async function clearCart(user: SafetyUser) {
+export async function clearCart(user: SafetyUser, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
     const cart = await tx.cart.findUnique({ where: { userId: user.id } });
+    checkVersion(cart, expectedVersion);
     if (cart) {
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       const cleared = await tx.cart.update({
@@ -344,13 +353,13 @@ export async function swapCartItem(
   user: SafetyUser,
   oldDishId: string,
   newDishId: string,
-  quantity?: number
-) {
+  quantity?: number, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { items: true }
     });
+    checkVersion(cart, expectedVersion);
     if (!cart) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId: oldDishId });
     const oldItem = cart.items.find((item) => item.dishId === oldDishId);
     if (!oldItem) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId: oldDishId });
@@ -403,7 +412,7 @@ export async function swapCartItem(
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
-export async function setCartConstraints(user: SafetyUser, raw: unknown) {
+export async function setCartConstraints(user: SafetyUser, raw: unknown, expectedVersion?: number) {
   let parsed: z.infer<typeof constraintsSchema>;
   try {
     parsed = constraintsSchema.parse(raw);
@@ -418,6 +427,7 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown) {
       where: {userId:user.id},
       include:{restaurant:true, items:{include:{dish:true},orderBy:{dishId:"asc"}}}
     });
+    checkVersion(cart, expectedVersion);
     const nextConstraints = tighten(cart ? constraintsFromCart(cart) : {}, parsed);
     effectiveDiet(user,nextConstraints);
     const data = {
