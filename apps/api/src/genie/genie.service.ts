@@ -31,7 +31,7 @@ import {
   runConversationToolLoop,
   toolSetToSpecs,
 } from "./tool-loop.js";
-import { recall } from "./preferences.js";
+import { recall, preferenceTool } from "./preferences.js";
 import { searchPolicy, turnReads, compact } from "./search.js";
 import { generateId } from "ai";
 import { z } from "zod";
@@ -335,6 +335,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       };
       const simpleRegistry = createGenieToolRegistry(simpleCall);
       const specs = toolSetToSpecs(simpleRegistry);
+      if (!input.selection && !input.actionId) specs.push(preferenceTool(user));
       discovery.configure(specs,input.selection?.dishId);
       if (input.actionId) return say(await approveChange(invoke, specs, conversation.messages[1], input.actionId, user.profileVersion));
       specs.push(discovery.refinement(invoke), discovery.selection(input.clientMessageId));

@@ -12,9 +12,15 @@ const state = vi.hoisted(() => ({
   connect: vi.fn(),
   persist: vi.fn(),
   preview: vi.fn(),
+  deliveries: vi.fn(),
+  dishes: vi.fn(),
 }));
 vi.mock("../../src/config/prisma.js", () => ({
-  prisma: { genieConversation: { findFirstOrThrow: state.find } },
+  prisma: {
+    order: { findMany: state.deliveries },
+    dish: { findMany: state.dishes },
+    genieConversation: { findFirstOrThrow: state.find },
+  },
 }));
 vi.mock("../../src/genie/mcp-client.js", () => ({
   GenieMcpClient: class {
@@ -855,4 +861,69 @@ it("keeps hard limits on a re-ranked identical catalogue target even when the pr
     excluded_allergens: ["peanut"],
   });
   expect(call.mock.calls[2]?.[1]).not.toHaveProperty("max_price");
+});
+
+it("grounds an owner's delivered preferences without forwarding snapshots or allowing automatic writes", async () => {
+  const delivery = {
+    items: [
+      {
+        originalDishId: dish.id,
+        unitPricePaise: 27100,
+        dishNameSnapshot: "private-fixture",
+      },
+    ],
+    restaurantNameSnapshot: "private-fixture",
+  };
+  state.deliveries.mockResolvedValue([delivery, delivery]);
+  state.dishes.mockResolvedValue([
+    { ...menu.items[0], restaurant: { cuisine: "South Indian" } },
+  ]);
+  tool("preference_hints", {});
+  tool("get_menu", { restaurant_id: restaurant.id });
+  tool("recommend_dishes", {
+    dish_ids: [dish.id],
+    message: "A match for your past choices.",
+  });
+  const r = await turn();
+  expect(r.event("recommendations")?.items).toHaveLength(1);
+  expect(state.deliveries).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { userId: "owner", status: "DELIVERED" },
+      take: 30,
+    }),
+  );
+  const request = String(fetchMock.mock.calls[1]?.[1].body);
+  expect(request).toContain("South Indian");
+  expect(request).toContain('"usualSpice":2');
+  expect(request).toContain('"typicalUnitINR":271');
+  expect(request).not.toMatch(
+    /private-fixture|Private Road|add_to_cart|preview_order|update_cart|order_id/,
+  );
+  expect(state.call.mock.calls.map((c) => c[0])).toEqual(["get_menu"]);
+});
+it("excludes newly unsafe history and never shares hints between owners", async () => {
+  const { preferenceTool } = await import("../../src/genie/preferences.js");
+  state.deliveries
+    .mockResolvedValueOnce([
+      { items: [{ originalDishId: dish.id, unitPricePaise: 25000 }] },
+    ])
+    .mockResolvedValueOnce([]);
+  state.dishes.mockResolvedValue([
+    {
+      ...menu.items[0],
+      allergens: ["dairy"],
+      restaurant: { cuisine: "Indian" },
+    },
+  ]);
+  const a = preferenceTool({ ...user, allergens: ["dairy"] }),
+    b = preferenceTool({ ...user, id: "other" });
+  expect(a.inputSchema.safeParse({ userId: "other" }).success).toBe(false);
+  expect(await a.execute({})).toEqual({});
+  expect(await a.execute({})).toEqual({});
+  expect(await b.execute({})).toEqual({});
+  expect(state.deliveries.mock.calls.map((c) => c[0].where.userId)).toEqual([
+    "owner",
+    "other",
+  ]);
+  expect(state.dishes).toHaveBeenCalledTimes(1);
 });

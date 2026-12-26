@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
+import { validateDiet, validateAllergens, type SafetyUser } from "../safety/safety.service.js";
+import { CommerceError } from "../common/errors.js";
+import type { ToolSpec } from "./tool-loop.js";
 import type { ToolCall } from "./tool-registry.js";
 
 function rank(values: string[]) {
@@ -8,8 +11,8 @@ function rank(values: string[]) {
   // Stable ties preserve most recent selection.
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
-export async function preferences(userId: string) {
-  const orders = await prisma.order.findMany({
+function deliveredOrders(userId:string){
+  return prisma.order.findMany({
     where: { userId, status: "DELIVERED" },
     orderBy: { placedAt: "desc" },
     take: 30,
@@ -22,15 +25,20 @@ export async function preferences(userId: string) {
         select: {
           originalDishId: true,
           dishNameSnapshot: true,
+          unitPricePaise: true,
           quantity: true
         }
       }
     }
   });
-  const restaurants = await prisma.restaurant.findMany({
+}
+
+export async function preferences(userId: string) {
+  const orders=await deliveredOrders(userId);
+  const restaurants = orders.length ? await prisma.restaurant.findMany({
     where: { id: { in: orders.map((o) => o.restaurantId) } },
     select: { id: true, cuisine: true }
-  });
+  }) : [];
   const cuisines = new Map(restaurants.map((r) => [r.id, r.cuisine]));
   const ids = orders.flatMap((o) => o.items.map((i) => i.originalDishId));
   const dishes = rank(ids);
@@ -44,6 +52,57 @@ export async function preferences(userId: string) {
     recentRepeat: ids.find((id) => ids.lastIndexOf(id) !== ids.indexOf(id)),
     frequency30d: orders.filter((o) => o.placedAt.getTime() > Date.now() - 30 * 86400000).length,
     typical: [spend[Math.floor(spend.length * 0.25)], spend[Math.floor(spend.length * 0.75)]] as const
+  };
+}
+
+// Only a summary of this authenticated subject's delivered choices may enter
+// the model context. Historical order text, ownership and addresses stay private.
+export async function preferenceSummary(user: SafetyUser) {
+  const orders=await deliveredOrders(user.id);
+  const unitPrices=orders.flatMap(o=>o.items.map(i=>({id:i.originalDishId,paise:i.unitPricePaise})));
+  const dishes=rank(unitPrices.map(i=>i.id));
+  if(!dishes.length) return {};
+  const current=await prisma.dish.findMany({
+    where:{id:{in:dishes.slice(0,30).map(([id])=>id)},restaurant:{city:user.city,isOpen:true}},
+    select:{id:true,name:true,spiceLevel:true,pricePaise:true,vegType:true,jainFriendly:true,
+      allergens:true,prepMinutes:true,restaurant:{select:{cuisine:true,isOpen:true,city:true}}}
+  });
+  const safe=new Map(current.filter(d=>{
+    try {
+      validateDiet(user,d);
+      validateAllergens(user,d);
+      return d.pricePaise<=user.defaultBudgetPaise;
+    } catch(error) {
+      if(error instanceof CommerceError)return false;
+      throw error;
+    }
+  }).map(d=>[d.id,d]));
+  const choices=unitPrices.flatMap(i=>{
+    const dish=safe.get(i.id);
+    return dish?[{dish,price:i.paise/100}]:[];
+  });
+  if(!choices.length)return {};
+  const typical=choices.map(i=>i.price).sort((a,b)=>a-b);
+  const spice=choices.map(i=>i.dish.spiceLevel).sort((a,b)=>a-b);
+  return {
+    cuisines:rank(choices.map(i=>i.dish.restaurant.cuisine)).slice(0,2).map(([c])=>c),
+    dishes:dishes.flatMap(([id,count])=>{
+      const dish=safe.get(id);
+      return dish?[{name:dish.name,repeated:count>1}]:[];
+    }).slice(0,2),
+    usualSpice:spice[Math.floor(spice.length/2)],
+    typicalUnitINR:typical[Math.floor(typical.length/2)]
+  };
+}
+
+// Turn-local, read-only and argument-free. Never accept a model-supplied owner.
+export function preferenceTool(user:SafetyUser):ToolSpec {
+  let result:ReturnType<typeof preferenceSummary>|undefined;
+  return {
+    name:"preference_hints",
+    description:"For personal suggestions or usual dishes, read delivered-order hints once. Use for ranking only. Current requests and restrictions override history. Never add or reorder from memory. Verify suggestions via live search. Empty means no usable history.",
+    inputSchema:z.strictObject({}),
+    execute:()=>result??=preferenceSummary(user)
   };
 }
 

@@ -96,6 +96,7 @@ export class Discovery {
   private refinements: string[] = [];
   private correcting = false;
   private cartRead = false;
+  private memoryRead = false;
   private selected?: string;
 
   canSelect(id: unknown) {
@@ -125,12 +126,24 @@ export class Discovery {
     for (const t of specs) {
       t.enabled = () => {
         if (selected && t.name === "search_restaurants") return false;
+        if (
+          this.memoryRead &&
+          !["search_restaurants", "get_menu", "view_cart"].includes(t.name)
+        )
+          return false;
         if (!this.seen.size) return true;
         if (this.correcting || !this.rows.size) return false;
         if (t.name === "get_menu") return !this.stopped;
         if (t.name === "view_cart") return !this.cartRead;
         return t.name === "add_to_cart" || t.name === "update_cart";
       };
+      if (t.name === "preference_hints") {
+        const read = t.execute;
+        t.execute = async (args) => {
+          this.memoryRead = true;
+          return read(args);
+        };
+      }
       if (t.name === "view_cart") {
         const read = t.execute;
         t.execute = async (args) => {
