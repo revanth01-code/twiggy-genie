@@ -75,6 +75,10 @@ export class Discovery {
     private defaults: z.infer<typeof constraintsSchema> = {},
   ) {}
 
+  get activeLimits() {
+    return this.seen.size ? this.limits : this.defaults;
+  }
+
   configure(specs: ToolSpec[]) {
     const cuisines = [
       ...new Set(
@@ -84,16 +88,11 @@ export class Discovery {
       ),
     ];
     for (const t of specs) {
-      // Once a shortlist is available, finish from it instead of widening
-      // the search. A branch menu can still be paged or narrowed.
       t.enabled = () => {
         if (!this.seen.size) return true;
-        return (
-          !this.correcting &&
-          !this.stopped &&
-          this.rows.size > 0 &&
-          Boolean(this.filters.restaurant_id) &&
-          t.name === "get_menu"
+        if (this.correcting || this.stopped || !this.rows.size) return false;
+        return ["get_menu", "view_cart", "add_to_cart", "update_cart"].includes(
+          t.name,
         );
       };
       if (t.name === "search_restaurants")
@@ -105,7 +104,19 @@ export class Discovery {
           ". Use cuisine for categories, query ONLY for a dish name or named branch (match=restaurant). Keep attributes in filters. Spice 0–5, max_price INR, max_eta minutes.";
       if (t.name === "get_menu")
         t.description =
-          "Filter a known branch by literal dish name or limits. Six per page. Prices INR, ETA minutes. Finish via recommend_dishes.";
+          "Inspect a verified branch by ID, optionally filter by dish or page. Prices INR, ETA minutes.";
+      if (
+        ["search_restaurants", "get_menu"].includes(t.name) &&
+        Object.keys(this.defaults).length
+      ) {
+        if (!(t.inputSchema instanceof z.ZodObject))
+          throw new Error("Expected discovery input");
+        t.inputSchema = t.inputSchema.extend({
+          scope: z.enum(["new", "continue", "correct"]).optional(),
+        });
+        t.description +=
+          " Set scope=new for an unrelated task, continue to keep limits, correct to replace only explicitly changed limits.";
+      }
       if (t.name === "set_order_constraints")
         t.description =
           "Propose tighter cart limits. max_total INR, max_eta minutes. Requires customer approval.";
@@ -152,6 +163,23 @@ export class Discovery {
     refining: boolean,
   ) {
     const menu = name === "get_menu";
+    const { scope, ...fields } = raw;
+    raw = fields;
+    if (
+      menu &&
+      this.seen.size &&
+      this.rows.size &&
+      !this.filters.restaurant_id &&
+      ![...this.rows.values()].some(
+        (item) => item.restaurantId === raw.restaurant_id,
+      )
+    )
+      return {
+        error: "BRANCH_NOT_IN_RESULTS",
+        allowed: [
+          ...new Set([...this.rows.values()].map((i) => i.restaurantId)),
+        ],
+      };
     // Multiple calls can arrive in a single Gemini response. Do not let
     // a parallel fallback widen a completed restaurant search.
     if (!refining && this.seen.size && !this.filters.restaurant_id && !menu)
@@ -162,17 +190,20 @@ export class Discovery {
       raw = { ...this.filters, ...raw };
     }
     if (!this.seen.size) {
-      const { max_total, ...defaults } = this.defaults;
-      // An explicit change of spice range replaces both previous endpoints.
-      if (raw.min_spice_level != null || raw.max_spice_level != null) {
-        delete defaults.min_spice_level;
-        delete defaults.max_spice_level;
-      }
-      raw = {
-        ...defaults,
-        ...(max_total != null && { max_price: max_total }),
-        ...raw,
-      };
+      // Scope belongs to the local model tool, never the MCP wire contract.
+      // Saved profile and active cart restrictions are applied independently by commerce.
+      if (scope === "correct") {
+        const { max_total, ...defaults } = this.defaults;
+        if (raw.min_spice_level != null || raw.max_spice_level != null) {
+          delete defaults.min_spice_level;
+          delete defaults.max_spice_level;
+        }
+        raw = {
+          ...defaults,
+          ...(max_total != null && { max_price: max_total }),
+          ...raw,
+        };
+      } else if (scope !== "new") this.limits = this.defaults;
     }
     const requested = constraintsSchema
       .strip()

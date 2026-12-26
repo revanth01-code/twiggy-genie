@@ -612,3 +612,86 @@ it("records retry status, sleep, and individual successful usage", async () => {
       .parse(r.event("usage")?.attempts)[0]?.retryMs,
   ).toBeGreaterThan(0);
 });
+
+it("keeps a verified reference over a clarification without exposing approval state", async () => {
+  tool("get_menu", { restaurant_id: restaurant.id, max_price: 350 });
+  tool("recommend_dishes", {
+    dish_ids: [dish.id],
+    message: "Here are your choices.",
+  });
+  await turn();
+  step([{ text: "How many portions?" }]);
+  await turn();
+  tool("add_to_cart", { dish_id: dish.id, quantity: 1 });
+  const result = await turn(undefined, { source: "turn", dishId: dish.id });
+  expect(result.event("action_proposed")).toBeUndefined();
+  expect(result.event("error")?.code).toBe("ACTION_REJECTED");
+  expect(state.call).toHaveBeenLastCalledWith(
+    "get_menu",
+    expect.objectContaining({ max_price: 350 }),
+  );
+  expect(fetchMock.mock.calls.at(-1)?.[1].body).toContain(dish.id);
+});
+it("scopes new searches, continuations and corrections without changing MCP arguments", async () => {
+  state.call.mockResolvedValue(
+    success({
+      items: [],
+      page: 1,
+      limit: 3,
+      total: 0,
+      estimatedLocationUsed: true,
+      emptyReason: "NO_ELIGIBLE_DISH",
+    }),
+  );
+  for (const args of [
+    { min_spice_level: 4, max_price: 250, excluded_allergens: ["dairy"] },
+    { scope: "continue", max_price: 500 },
+    { scope: "correct", max_price: 400, max_spice_level: 2 },
+    { scope: "new", cuisine: "Desserts" },
+  ]) {
+    tool("search_restaurants", args);
+    tool("recommend_dishes", { message: "Could you clarify?" });
+    expect((await turn()).event("error")).toBeUndefined();
+  }
+  const reads = state.call.mock.calls.map((c) => c[1]);
+  expect(reads[1]).toMatchObject({
+    max_price: 250,
+    min_spice_level: 4,
+    excluded_allergens: ["dairy"],
+  });
+  expect(reads[2]).toMatchObject({
+    max_price: 400,
+    max_spice_level: 2,
+    excluded_allergens: ["dairy"],
+  });
+  expect(reads[2]).not.toHaveProperty("min_spice_level");
+  expect(reads[3]).toMatchObject({ cuisine: "desserts" });
+  for (const key of ["max_price", "max_spice_level", "excluded_allergens"])
+    expect(reads[3]).not.toHaveProperty(key);
+  for (const read of reads) expect(read).not.toHaveProperty("scope");
+});
+it("exposes the same safe proposal fields over SSE and stored history", async () => {
+  const { publicActionSchema } = await import("@twiggy/shared");
+  const { publicEvents } = await vi.importActual<
+    typeof import("../../src/genie/conversation.service.js")
+  >("../../src/genie/conversation.service.js");
+  const data = {
+    actionId: order.id,
+    expiresAt: 1,
+    name: "add_to_cart",
+    version: 1,
+    profileVersion: 2,
+    limits: { max_total: 300 },
+    args: { dish_id: dish.id, quantity: 2, confirmation_id: "secret" },
+  };
+  const safe = publicActionSchema.parse(data);
+  expect(safe).toEqual({
+    actionId: order.id,
+    expiresAt: 1,
+    name: "add_to_cart",
+    args: { dish_id: dish.id, quantity: 2 },
+  });
+  const event = { event: "action_proposed", data };
+  expect(publicEvents([event])).toEqual([{ event: event.event, data: safe }]);
+  expect(data.profileVersion).toBe(2);
+});

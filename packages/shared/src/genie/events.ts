@@ -14,8 +14,23 @@ export const recommendationsSchema=z.object({
  constraints:z.record(z.unknown())
 });
 export type Recommendations=z.infer<typeof recommendationsSchema>;
+// Expose only the public approval handle and customer-visible change details.
+// Older clients may have saved a proposal with only the handle and expiry.
+export const publicActionSchema = z.object({
+  actionId: z.string().uuid(),
+  expiresAt: z.number(),
+  name: z.enum(["add_to_cart","update_cart","set_order_constraints","cancel_order"]).optional(),
+  args: z.object({
+    dish_id: selectionSchema.shape.dishId.optional(),
+    old_dish_id: selectionSchema.shape.dishId.optional(),
+    new_dish_id: selectionSchema.shape.dishId.optional(),
+    quantity: z.number().int().min(1).max(20).optional(),
+    operation: z.enum(["swap","remove","set_quantity","clear"]).optional(),
+    max_total: z.number().positive().optional()
+  }).optional()
+});
 export const genieEventSchema = z.discriminatedUnion("event", [
-  z.object({ event: z.literal("action_proposed"), id: z.string(), data: z.object({ actionId: z.string().uuid(), expiresAt: z.number() }) }),
+  z.object({ event: z.literal("action_proposed"), id: z.string(), data: publicActionSchema }),
   z.object({event:z.literal("recommendations"),id:z.string(),data:recommendationsSchema}),
   z.object({ event: z.literal("message_start"), id: z.string(), data: z.object({ conversationId: z.string() }) }),
   z.object({ event: z.literal("text_delta"), id: z.string(), data: z.object({ delta: z.string() }) }),

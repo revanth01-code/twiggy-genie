@@ -1,4 +1,4 @@
-import {selectionSchema} from "@twiggy/shared";
+import {publicActionSchema,selectionSchema} from "@twiggy/shared";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { CommerceError } from "../common/errors.js";
@@ -107,9 +107,19 @@ export async function beginTurn(
   return { duplicate: false as const };
 }
 
+export function publicEvents(events: Awaited<ReturnType<typeof getConversation>>["messages"][number]["structuredEvents"]) {
+  if (!Array.isArray(events)) return events;
+  return events.flatMap(event => {
+    if (!event || typeof event !== "object" || Array.isArray(event) || event.event !== "action_proposed") return [event];
+    const data = publicActionSchema.safeParse(event.data);
+    return data.success ? [{event:"action_proposed",data:data.data}] : [];
+  });
+}
+
 export function publicConversation(row: Awaited<ReturnType<typeof getConversation>>) {
   const { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt } = row;
-  return { id, title, createdAt, updatedAt, messages, pendingApprovalStage, pendingPreviewExpiresAt,
+  const visible = messages.map(message => ({...message, structuredEvents:publicEvents(message.structuredEvents)}));
+  return { id, title, createdAt, updatedAt, messages:visible, pendingApprovalStage, pendingPreviewExpiresAt,
     pendingCartVersion: row.pendingCartVersion, pendingProfileVersion: row.pendingProfileVersion,
     turnInProgress: Boolean(row.activeTurnId && row.turnStartedAt && Date.now() - row.turnStartedAt.getTime() < 120_000) };
 }

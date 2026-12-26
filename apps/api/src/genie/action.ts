@@ -20,6 +20,7 @@ const action = z.object({
   ]),
   args: z.record(z.unknown()),
   summary: z.string(),
+  limits: constraintsSchema.optional(),
 });
 
 const cart = cartOutput.cart;
@@ -71,6 +72,7 @@ export async function propose(
   name: string,
   args: Record<string, unknown>,
   profileVersion: number,
+  limits: z.infer<typeof constraintsSchema> = {},
 ) {
   const base = {
     actionId: randomUUID(),
@@ -78,6 +80,7 @@ export async function propose(
     name,
     args,
     profileVersion,
+    limits,
   };
   if (name === "cancel_order") {
     const order = orderSchema.parse(
@@ -102,6 +105,11 @@ export async function propose(
     });
   }
   const c = cart.parse((await call("view_cart", {})).cart);
+  const { max_total, ...filters } = limits;
+  const budget = Math.min(
+    c.effectiveBudgetPaise,
+    (max_total ?? Infinity) * 100,
+  );
   const op = name === "update_cart" ? args.operation : name;
   const old = c.items.find(
     (i) => i.dishId === (args.old_dish_id ?? args.dish_id),
@@ -126,6 +134,14 @@ export async function propose(
     summary = "Clear all items and limits\n" + cartReceipt(c);
   } else if (op === "remove" || op === "set_quantity") {
     if (!old) throw new ActionError("Item is no longer in the cart.");
+    if (
+      op === "set_quantity" &&
+      c.totalPaise -
+        old.subtotalPaise +
+        old.unitPricePaise * Number(args.quantity) >
+        budget
+    )
+      throw new ActionError("Quantity or budget exceeded.");
     summary =
       (op === "remove"
         ? "Remove "
@@ -144,7 +160,12 @@ export async function propose(
     )
       throw new ActionError("Check the dish and current restaurant.");
     const m = menu.parse(
-      await call("get_menu", { restaurant_id: branch, limit: 100 }),
+      await call("get_menu", {
+        restaurant_id: branch,
+        limit: 100,
+        ...filters,
+        ...(max_total != null && { max_price: max_total }),
+      }),
     );
     const dish = m.items.find((d) => d.id === id);
     if (!dish || m.restaurant.id !== branch)
@@ -155,7 +176,7 @@ export async function propose(
       c.totalPaise +
       qty * dish.pricePaise -
       (op === "swap" ? (old?.subtotalPaise ?? 0) : 0);
-    if (added > 20 || total > c.effectiveBudgetPaise)
+    if (added > 20 || total > budget)
       throw new ActionError("Quantity or budget exceeded.");
     summary =
       (op === "swap"
@@ -203,7 +224,7 @@ export async function approveChange(
   const args = z
     .record(z.unknown())
     .parse(specs.find((t) => t.name === p.name)?.inputSchema.parse(p.args));
-  const fresh = await propose(call, p.name, args, profileVersion);
+  const fresh = await propose(call, p.name, args, profileVersion, p.limits);
   if (
     fresh.version !== p.version ||
     fresh.summary !== p.summary ||
