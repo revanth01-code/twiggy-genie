@@ -32,9 +32,9 @@ export function Mark({ size = 42 }: { size?: number }) {
     </svg>
   );
 }
-export function Brand() {
+export function Brand({ href = "#home" }: { href?: string }) {
   return (
-    <a href="#home" className="brand">
+    <a href={href} className="brand">
       <Mark />
       <span>
         Twiggy <b>Genie</b>

@@ -13,6 +13,7 @@ import {
   Menu as MenuIcon,
   MessageSquare,
   Plus,
+  Plug,
   ReceiptText,
   ShoppingBag,
   Square,
@@ -731,6 +732,9 @@ export default function Workspace({
         </a>
         <a href="#orders">
           <ReceiptText /> Orders
+        </a>
+        <a href="/integrations/">
+          <Plug /> Integrations
         </a>
       </nav>
       <h4>

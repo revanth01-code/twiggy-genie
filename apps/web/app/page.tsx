@@ -31,6 +31,9 @@ function Landing({
           <button className="about" onClick={() => about.current?.showModal()}>
             How it works
           </button>
+          <a className="about" href="/integrations/">
+            Integrations
+          </a>
           {!signed && <a href="#login">Log in</a>}
           <button className="btn dark" onClick={() => start()}>
             {signed ? "Open Genie" : "Sign up"}
@@ -87,6 +90,7 @@ function Landing({
       </section>
       <footer className="wrap">
         <span>Simulated food ordering · No payments or real deliveries</span>
+        <a href="/integrations/">MCP integrations</a>
         <button onClick={() => about.current?.showModal()}>How it works</button>
       </footer>
       <dialog ref={about} aria-label="How it works">

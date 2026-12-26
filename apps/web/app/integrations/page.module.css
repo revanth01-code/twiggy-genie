@@ -1,0 +1,160 @@
+.page {
+  min-height: 100svh;
+  padding-bottom: 72px;
+  background: radial-gradient(
+    ellipse 58% 390px at 82% 110px,
+    #ffebcc,
+    transparent
+  );
+}
+.content {
+  width: min(88%, 940px);
+  margin: auto;
+}
+.hero {
+  max-width: 780px;
+  padding: 46px 0 22px;
+}
+.hero h1 {
+  font-size: clamp(44px, 6vw, 80px);
+  margin: 20px 0;
+  text-wrap: balance;
+}
+.hero p {
+  font-size: clamp(17px, 2vw, 20px);
+  max-width: 670px;
+}
+.content section {
+  margin-top: 54px;
+}
+.content h2 {
+  margin-bottom: 22px;
+}
+.content p {
+  color: #524a41;
+}
+.content aside {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: #eef5e9;
+  border-radius: 18px;
+  padding: 18px 20px;
+  color: var(--green);
+}
+.content aside p {
+  color: #285636;
+  font-size: 15px;
+}
+.clients {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.clients article {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 26px;
+}
+.clients h3 {
+  font-size: 23px;
+  margin-bottom: 14px;
+}
+.clients ol {
+  list-style: decimal;
+  padding-left: 20px;
+  margin-bottom: 18px;
+}
+.clients li {
+  padding-left: 5px;
+  margin: 11px 0;
+  line-height: 1.55;
+}
+.clients li::marker,
+.clients a {
+  color: var(--dark);
+  font-weight: 700;
+}
+.clients a:hover {
+  text-decoration: underline;
+}
+.snippet {
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: 18px;
+  padding: 14px 20px 20px;
+  margin: 16px 0;
+}
+.snippet > div {
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.snippet button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #756c5f;
+  border-radius: 99px;
+  padding: 9px 14px;
+  min-height: 42px;
+}
+.snippet button:hover {
+  background: #524a41;
+}
+.snippet pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0 0;
+  color: #ffd8ac;
+  line-height: 1.65;
+  font-size: 14px;
+  user-select: all;
+}
+.snippet p {
+  margin-top: 12px;
+  color: var(--cream);
+}
+.content dl {
+  margin-bottom: 20px;
+}
+.content dl div {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.content dt {
+  color: var(--dark);
+  font-weight: 700;
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  .clients {
+    grid-template-columns: 1fr;
+  }
+  .clients article {
+    padding: 19px;
+  }
+  .hero {
+    padding: 25px 0 10px;
+  }
+  .content dl div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .page header {
+    font-size: 14px;
+  }
+  .snippet {
+    padding: 12px 14px 16px;
+  }
+  .snippet pre {
+    font-size: 13px;
+  }
+  .content section {
+    margin-top: 38px;
+  }
+}
