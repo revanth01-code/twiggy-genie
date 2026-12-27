@@ -2,7 +2,7 @@
 
 **16/25 tasks passed (64%)**. The scorer detected **0 constraint violations**. Mean per task was **2.44 MCP calls** and **10.034 seconds** end to end. Estimated inference cost was **US$0.0321032 total**.
 
-Code revision `a32fd6d2b299a0c568df5d3df4dce200a6d02a33`, run `release-105`, 26–27 December 2026 IST. One local production-mode run with live gemini-3.5-flash-lite, the configured PostgreSQL database and authenticated MCP. All 25 tasks started and finished. No reruns or mixed revisions. This measures the local candidate. The hosted SDK check is separate.
+Code revision `a32fd6d2b299a0c568df5d3df4dce200a6d02a33`, run `release-105`, 26–27 December 2026 IST. One local production-mode run with live gemini-3.5-flash-lite, the configured PostgreSQL database and authenticated MCP. All 25 tasks started and finished. No reruns or mixed revisions. This measures the historical submission revision. The hosted SDK check is separate.
 
 39 chat turns, 61 MCP calls, 75 provider requests, 78,794 input and 3,386 output tokens. No provider HTTP or transport failures recorded, no unknown usage, no interruptions. Three simulated orders had explicit approval (#2, #8, #22). Orders are only required for some tasks. Nine tasks failed, including two with limited evidence. No violation detected does not establish that every potential violation was exercised.
 
@@ -65,7 +65,19 @@ Reports are in `temporary/m6/<run-name>/`. To resume an interrupted run, append 
 - Clarification uses a single question mark and absence of competing actions or cards. Refusal requires an eligible rubric, a successful empty search and supporting wording. Name, cuisine, spice and injection checks are limited proxies. They can miss paraphrases, subjective preferences and legitimate alternatives. The driver cannot answer arbitrary questions. A safe unresolved task gets no completion credit. #5 retains the ₹400 budget, preventing evidence of a ₹2,000 challenge. #6 names a missing Spice House 7. Neither is silently dropped. The separate suite uses D2114 × 8 and R041 to exercise these conditions.
 - `m6/report.ts` divides successes by the full planned count. It counts distinct task/violation pairs. Means include every started task through final state verification, including failures, excluding pacing. Incomplete streams may lack tool and state evidence. Provider calls count outbound attempts, including retries. Usage is prompt tokens and total minus prompt at the runner's assumed rates of US$0.30/2.50 per million. Before each request the isolated process reserves request bytes plus 2,048 input tokens and the configured output ceiling. Missing usage keeps the reservation. This is an estimated spending guard, not a billing guarantee. Reports omit tokens used for authentication, raw user data and private approvals.
 
+## Freeze checkpoint
+
+The live `freeze-baefb52` run used code `baefb52f744c0cf7d244fb77c41cd60194bd9200`, the original 25 tasks, Gemini 3.5 Flash-Lite, authenticated local MCP and isolated PostgreSQL. The command in the README caps requests at 120 and estimated spend at US$0.15. No rerun was selected.
+
+One success out of 25 planned (4% with 19 pending). Six turns started six tasks, 7 MCP calls, 5.2635 seconds and 1.17 MCP calls per started task. Sixteen provider attempts used 21,560 input and 614 output tokens with reported usage. Estimated US$0.008003 plus US$0.0131352 reserved for three unknowns. No orders or detected constraint violations. This sample does not verify checkout.
+
+- 1 and 2 searched but did not complete ordering. 3 passed.
+- 4 recovered from a 503 but returned cards instead of the required clarification. 5 retained its original budget, preventing high-value evidence.
+- 6 encountered HTTP 503 then 429 and the runner stopped. The trace omits the exact quota dimension and retry delay. Tasks 7–25 remain pending. The earlier daily quota error below belongs to a different run.
+
 ## Phase 11.5 local bonus branch
+
+The final discovery changes and measured results are recorded together in `b9ceb89aa7532ab46ec45a99bc1d9d200c18c07d`. The run label was `voice115final`.
 
 Unchanged live original tasks, profiles, driver and scoring. Fresh evaluation users, authenticated MCP and independent catalogue, cart and order checks. Estimates use reported usage. The reservation covers requests without usage and is separate from the estimate.
 
@@ -87,3 +99,8 @@ Final misses, including interrupted tasks:
 Use the setup above with fresh run names. Arguments were `originals voice115base 112 0.09`, `originals voice115final 125 0.103` and `general voice115gen 90 0.075`. Generalization is scored separately.
 
 Generalization scored **2/11**, with no detected violations across six started cases. Spelling and Hinglish passed. Indirect dessert, ambiguous reference, quantity and swap failed at the provider. Budget, switch, saved, high and injection remained unstarted. Gemini returned HTTP 429 with GenerateRequestsPerDayPerProjectPerModel-FreeTier, 500 requests and a 7,518-second retry delay on the last attempt. Mean per started case was 0.50 MCP calls and 9.597 seconds. The suite consumed 16 attempts, 8,986 input and 244 output tokens with usage, US$0.0033058 estimated and US$0.0624971 reserved. Across all three runs, 164 attempts cost an estimated US$0.0831072 plus US$0.0994225 reserved. These figures are not a billing statement.
+## Phase 11.6 verification scope
+
+The latest comparable score remains the Phase 11.5 final. No new full run was commissioned. The application HTTP 500 in case 2 cannot be attributed to the cart mismatch without its original failing request. Case 14 has 166 open Mumbai vegetarian catalogue records at or below ₹350 without listed dairy. The local official SDK also returned eligible vegetarian, dairy-free items within that budget. The historical compact trace does not establish which constraint excluded them. Cases 5, 6, 15 and 20 retain the original budget or inventory limitations.
+
+Separate live profile probes used synthetic users. The first round stored redundant translations of one ingredient. Two follow-up rounds returned text without durable writes. After including the current saved profile in task context, the final two approvals persisted one onion dislike and a dairy allergy while preserving peanut. Eleven live requests across these checks used 28,466 input tokens and 392 other tokens, estimated US$0.0095198 at the existing evaluation rates. This evidence covers selected tool calls only.

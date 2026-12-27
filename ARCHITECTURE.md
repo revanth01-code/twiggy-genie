@@ -1,5 +1,23 @@
 # Architecture
 
+## Request flow
+
+```mermaid
+flowchart LR
+    Web[Next.js on Vercel] -->|HTTPS and SSE| API[Fastify on Render]
+    Web -->|Optional WAV| Speech[Authenticated speech route]
+    Speech -->|Selected vendor| STT[Sarvam or Groq]
+    API --> Genie[Genie orchestrator]
+    Genie <-->|Tool calls and compact results| Gemini[Gemini]
+    Genie -->|Official client| MCP[Streamable HTTP MCP]
+    External[External assistant] -->|Per-user bearer| MCP
+    API --> Services[Commerce and preferences]
+    MCP --> Services
+    Services --> DB[(Neon PostgreSQL)]
+    Simulator[Order simulator] --> DB
+    Simulator -->|Status events| API
+```
+
 ## Submission path
 
 The [Vercel frontend](https://twiggy-genie-two-lime.vercel.app) calls Fastify over HTTPS. The Render API at https://twiggy-genie-api-snaw.onrender.com provides REST, chat SSE and Streamable HTTP at [/mcp](https://twiggy-genie-api-snaw.onrender.com/mcp). See [submission status](docs/SUBMISSION.md) for frontend availability and the verified revision. External clients obtain their own sandbox bearer through POST /api/eval/token. The browser uses account login. Fastify resolves the current user on each request.
@@ -10,13 +28,21 @@ The simplified path requires an explicit action button for proposed writes. The 
 
 ## Authentication
 
-Phase 2 verifies JWT signatures and expiration, derives `sub` from the token and loads the corresponding PostgreSQL user for every MCP or profile request. Request-supplied user IDs are not trusted.
+Fastify verifies JWT signatures and expiration, derives `sub` from the token and loads the corresponding PostgreSQL user for every MCP or profile request. Request-supplied user IDs are not trusted.
 
 Ordinary users use bcrypt password hashes. Evaluation users are sandbox database users with `isSandbox=true`, no password login and 24-hour bearer tokens.
 
 ## Database models
 
-The Phase 2 schema contains `User`, `Restaurant` and `Dish`. Phase 3 adds `Cart` and `CartItem`. Phase 4 adds `Order`, `OrderItem`, `OrderConfirmation` and `OrderStatusHistory`. The fourth migration adds persistent conversations and messages.
+User owns one optional Cart, many Orders and private GenieConversations. A Restaurant has many Dishes. CartItem references a live dish and quantity. OrderItem snapshots the confirmed purchase. OrderConfirmation binds a cart and profile revision to a user. OrderStatusHistory records simulator and cancellation transitions. GenieMessage holds turn events, with private approval data stripped on public reads.
+
+## Persistent and temporary preferences
+
+The User row stores city, diet, allergens and defaultBudgetPaise. Migration 20261227100000_saved_tastes adds preferredSpiceLevel, preferredCuisines and dislikedIngredients. No separate memory database is used. The REST profile handler and the three authenticated MCP tools use the same preference service. Updates compare the current profile revision and increment it only for real changes. Concurrent stale writes fail. City changes drop obsolete coordinates.
+
+Each Genie turn receives current saved limits and optional tastes as data. A transient request uses discovery filters or cart constraints. An explicit lasting request creates a private action proposal. A matching, unexpired control on the next turn calls the MCP write with the original profile revision. A read-only tool can verify the resulting state. External MCP clients collect their own consent. Allergies accumulate, diet changes only tighten and reset clears soft tastes alone. Delivered-order hints have lower priority than explicit preferences.
+
+A cart's original profile revision is historical. The cart response names conflicting lines, and add, quantity and swap validate the resulting contents against the authenticated current profile inside serializable transactions. Removal can resolve conflicts incrementally. Changes never auto-clear the basket. A fresh preview rechecks all constraints. Prior approvals remain bound to the original revision.
 
 ## Shared Genie infrastructure
 
@@ -58,6 +84,6 @@ The local discovery schema accepts a serving count. A menu read caps each unit b
 
 ## Voice-assisted chat
 
-A shared speech adapter owns a single finite recognition session. Interim, duplicate, cancelled, empty and oversized results cannot submit chat. The client preserves final text for editing, blocks dictated approval phrases and uses existing cart and preview controls. The standard authenticated SSE path processes reviewed messages, including history and reorder requests. Recognition and read-aloud playback interrupt one another. Navigation, hiding the page and unmounting stop active speech. No speech-specific commerce path exists.
+Authorized browsers prefer Sarvam. Unsupported or unavailable Sarvam falls back to browser recognition where possible, with a visible notice. Upstream failure requires another recording and never triggers a second paid submission. A shared speech adapter owns a single finite recognition session. Interim, duplicate, cancelled, empty and oversized results cannot submit chat. The client preserves final text for editing, blocks dictated approval phrases and uses existing cart and preview controls. The standard authenticated SSE path processes reviewed messages, including history and reorder requests. Recognition and read-aloud playback interrupt one another. Navigation, hiding the page and unmounting stop active speech. No speech-specific commerce path exists.
 
 Authenticated GET /api/speech returns only the account’s enabled providers. MediaRecorder captures locally with a Web Audio level meter. POST /api/speech accepts a canonical 16 kHz mono PCM WAV up to 960,044 bytes and 30 seconds. Fastify checks identity and allowlists before body parsing. A one-minute in-process window allows eight submissions per account and forty globally, deduplicated by account, provider and audio digest. Multiple replicas would need shared limits. Sarvam Saaras v4 uses transcription for English and code-mixed mode for Hindi and Telugu. Groq Whisper large v3 turbo receives the language hint. Both have a 15-second upstream timeout. Disconnects abort pending work. Only validated text and timing return to the browser. No audio or transcripts enter application logs.

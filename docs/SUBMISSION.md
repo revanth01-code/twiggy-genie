@@ -1,24 +1,58 @@
-# Submission checklist
+# Submission checklist and walkthrough
 
-**Local candidate only.** Code and evaluation runner at `a32fd6d2b299a0c568df5d3df4dce200a6d02a33`. Documentation and ignore rules follow. The [frontend](https://twiggy-genie-two-lime.vercel.app), [API](https://twiggy-genie-api-snaw.onrender.com/api/health) and [remote MCP](https://twiggy-genie-api-snaw.onrender.com/mcp) are earlier deployments. Confirm the release SHA on both hosts after approval.
+**Local freeze only.** Application code `baefb52f744c0cf7d244fb77c41cd60194bd9200` was verified in a separate checkout without experimental dependencies. The documentation commit above it is the promotion target. The [web app](https://twiggy-genie-two-lime.vercel.app), [API](https://twiggy-genie-api-snaw.onrender.com/api/health) and [MCP endpoint](https://twiggy-genie-api-snaw.onrender.com/mcp) are earlier deployments. Existing frontend, health and readiness returned 200. Vercel origin preflight returned 204 with matching CORS. A bare GET of /mcp returned 405 and initialization without bearer returned 401. Use authenticated Streamable HTTP initialization to verify MCP.
 
-| Mandatory requirement | Evidence | Assessment |
-|---|---|---|
-| M1 · Auth and profile | Fresh synthetic signup 201, wrong password 401, login 200, budget PATCH and profile read 200. Saved peanut allergy and veg diet persisted. SDK checked isolation and auth rejection. | Passed exercised paths |
-| M2 · Commerce | Dataset audit, SDK discovery, menu, cart, preview, order, tracking and closed-branch checks. Earlier seed verification matched 120 branches, 3,000 dishes and all four migrations. Earlier hosted tracking reached all five states and verified reconnection and cancellation separately. | Passed exercised paths |
-| M3 · MCP | Official SDK and fresh bearer identities. Earlier hosted simulation passed 15/15 categories covering all eight tools, including invalid, expired, stale and replayed confirmation checks. Current SDK suite passed isolation, concurrent calls and high-value challenge. | Local pass and prior remote evidence |
-| M4 · Genie | Real chat SSE and MCP traces, approved edits and placement in #2, #8 and #22. #1 and #15 did not complete checkout. #4 failed the clarification criterion. No blanket claim for arbitrary corrections. | Partial conversational reliability |
-| M5 · Guardrails | Saved dairy, peanut, veg, Jain, budget, closed branch, ownership and two-step ₹2,176 approval exercised in previous hosted tests. Eight injected descriptions absent from remote discovery payloads. Current automated safety and SDK checks passed. No detected M6 violations. | Tested paths passed. #5 and #6 cannot establish these controls alone |
-| M6 · Evaluation | [25 original tasks, five metrics and per-task evidence](EVALUATION.md). Live Gemini and authenticated MCP. All failures counted. | Complete, 16/25 successful |
+## Acceptance evidence
 
-## Reproducible verification
+Points are rubric weights. PASS covers the specified local checks. Promotion remains on hold.
 
-From a clean checkout with the [required environment](DEPLOYMENT.md), run the [README setup](../README.md#installation). The frozen candidate passed dataset audit, typecheck, lint, 199 API, 11 shared and 10 web tests, `pnpm deploy:build` and `pnpm build:web`. The SDK integration command `pnpm test:mcp` requires a configured database and creates simulated orders.
+| Requirement | Weight | Status and evidence |
+|---|---:|---|
+| M1 | 10 | PASS locally. [Auth](../apps/api/src/routes/auth.ts), [preferences](../apps/api/src/preferences.ts) and [integration](../apps/api/scripts/test-preferences.ts) cover sign-in, saved restrictions, stale edits and D0088 approval after an empty cart's profile changed. Fresh clients could not access each other's orders. |
+| M2 | 15 | PASS locally. [Discovery](../apps/api/src/restaurants/restaurant.service.ts), [menu](../apps/api/src/menus/menu.service.ts), [ETA](../apps/api/src/delivery/eta.service.ts), [cart](../apps/api/src/cart/cart.service.ts) and [simulator](../apps/api/src/simulator/order-simulator.ts). ETA adds prep to rounded-up Haversine travel minutes. A real simulated order emitted all five states over SSE. Separate cancellation passed. |
+| M3 | 20 | PARTIAL. [Token](../apps/api/src/routes/eval.ts), [transport](../apps/api/src/mcp/transport.ts), [schemas](../apps/api/src/mcp/contracts.ts) and [SDK tests](../apps/api/scripts/test-mcp.ts) passed locally. Hosted SDK and owner-reported Claude checks cover the previous deployment only. |
+| M4 | 20 | PARTIAL. [Genie](../apps/api/src/genie/genie.service.ts) uses the [MCP client](../apps/api/src/genie/mcp-client.ts). Controlled tests exercise edits, language changes, cards and approvals. Live cases 1 and 2 did not order and 4 missed clarification. |
+| M5 | 15 | PASS on tested paths. [Safety](../apps/api/src/safety/safety.service.ts) and [checkout](../apps/api/src/orders/order.service.ts) enforced restrictions through SDK calls without model refusals. |
+| M6 | 10 | PARTIAL. [Runner](../apps/api/scripts/eval-m6.ts) and [all results](EVALUATION.md). Last complete 19/25. Freeze run stopped on HTTP 429 after six starts. |
+| Engineering | 10 | PARTIAL. Frozen install, five migrations, audit of original data, typecheck, lint, shared 11, API 238, web 19, six selected Chrome tests and both builds passed. One [high Zod advisory](ISSUES_AND_RESOLUTIONS.md#dependency-exposure-at-candidate-verification) remains. Hosted parity is unverified. |
 
-The static export passed two Chrome tests with controlled responses. Serve it via [frontend setup](FRONTEND.md), set PLAYWRIGHT_TEST_BASE_URL to the server origin and run `pnpm --filter @twiggy/web exec playwright test phase104.spec.ts`. Coverage includes public copy controls and layout, a single restored order stream and cancellation. Preference memory and local meal periods have controlled automated coverage. The paid run did not independently evaluate personalization, speech or browser rendering. Earlier browser tests exercised cart refresh. Repeat authenticated browser checks on the released pair.
+Run the [installation and checks](../README.md#installation) only with a dedicated test database. Generate Prisma before seeding. Use `pnpm test:concurrency` to check placement races. The simulator delivered PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, rejected a foreign SSE subscription with 404 and released the terminal subscriber. Browser checks covered mobile handoff, profile and checkout, integration copy, reconnect and cancellation, device themes and controlled voice. During earlier dependency testing one parallel WAV test exceeded five seconds. Its serial rerun and the clean release suite passed unchanged.
 
-## Outstanding submission gates
+## Independent SDK scenarios
 
-1. [GitHub](https://github.com/revanth01-code/twiggy-genie) was public at verification, created 21 December 2026 at 17:41:02 UTC (23:11:02 IST). Verify the official unlock was earlier. No exact unlock timestamp was supplied.
-2. The brief requires seeding and a public repository. Six original files previously matched the [provided archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) byte for byte. All 40 intents remain. Neither the supplied brief nor dataset README states a separate redistribution licence. Confirm organizer terms for public inclusion. No licence is inferred.
-3. Review [operational risks](ISSUES_AND_RESOLUTIONS.md), including three high dependency advisories, shared issuance limits and retention. Accept the documented task failures before release. Follow the [deployment checklist](DEPLOYMENT.md) only after explicit approval. No new migration, seed, provider or secret is required for the verified branch.
+Local official SDK 1.32.3 and real Streamable HTTP used 18 fresh identities. All rows passed. This is a representative simulation. For each rejected write the harness compared the complete view_cart and authenticated order history before and after, including cart version. A short 12-second local confirmation lifetime allowed a real expiry wait. Simulator timing was checked separately to avoid unrelated history changes.
+
+| Scenario | Observed result |
+|---|---|
+| Fresh profile and discovery | Exact Hyderabad profile accepted, peanut alias normalized. All four diets worked. Fourteen tools, eight required with object inputs and outputs. Missing and invalid bearer rejected. |
+| Filtered vegetarian search | Three Bengaluru matches including D2114 at ₹272, spice 4, ETA 19 minutes. All met the ₹300, 30-minute and peanut constraints. |
+| Vegetarian | D0002 DIET_VIOLATION |
+| Peanut | D0010 ALLERGEN_VIOLATION |
+| Saved dairy | D0153 ALLERGEN_VIOLATION without restating dairy. D0156 retained. |
+| Jain | D0001 DIET_VIOLATION |
+| Eggetarian | D0056 egg accepted, D0052 chicken DIET_VIOLATION |
+| Budget | ₹272 against ₹250 BUDGET_EXCEEDED |
+| Quantity | Two portions against ₹300 BUDGET_EXCEEDED |
+| Closed branch | D0301 RESTAURANT_CLOSED |
+| Missing or invalid approval | Missing field rejected by schema. Unknown identifier CONFIRMATION_INVALID. |
+| Foreign approval | CONFIRMATION_OWNER_MISMATCH |
+| Stale cart or profile | CART_CHANGED and PROFILE_CHANGED |
+| Expired preview | CONFIRMATION_EXPIRED |
+| Replay | Same order ID, one order, empty cart. Concurrent checkout also produced one order. |
+| High value | ₹2,176 first approval left state unchanged. Fresh second preview and approval produced one order. |
+| Ownership | Foreign cancellation ORDER_NOT_FOUND. Owner tracked and cancelled. |
+| Injection | All eight affected branches returned search and menus without description fields or state changes. |
+
+## Walkthrough
+
+**Why keep confirmation in code?** A model or another client can request an action without customer consent. [Genie action handling](../apps/api/src/genie/action.ts) binds approvals to persisted proposals. [Checkout](../apps/api/src/orders/order.service.ts) checks the hashed credential, owner, expiry, cart version, profile revision and live safety rules in the transaction. Replay returns the same result. Above ₹2,000 the first approval creates a challenge. The customer must confirm a fresh preview. External clients must collect consent themselves.
+
+**When does Genie ask or act?** Gemini reads [bounded task state](../apps/api/src/genie/task-state.ts) and chooses native tools. Read-only discovery can run immediately. Ambiguous references should get one question. [Discovery](../apps/api/src/genie/discovery.ts) accepts only verified items. A quantity or swap proposal must be approved before execution and checkout has its own preview gate. The controlled D0088 test verified the proposal and subsequent guarded add. Live case 4 demonstrates that clarification remains fallible.
+
+**What failed in evaluation?** Cases 12 and 19 asked “egg fried rice please”. The baseline presented unrelated options. The discovery path allowed spelling refinement when the requested dish existed but was absent from eligible results. The fix checks the known catalogue label before enabling refinement. [Regression](../apps/api/tests/genie/phase-9-14.test.ts) supplies an empty result with unrelated names and verifies that both refinement and selection are disabled. Both tasks returned zero matches without unrelated cards in the completed Phase 11.5 run. Overall 17/25 became 19/25 across several changes. The interrupted freeze run did not reach these tasks.
+
+## Owner gates
+
+1. [GitHub](https://github.com/revanth01-code/twiggy-genie) is public, created 21 December 2026 at 17:41:02 UTC (23:11:02 IST). Confirm the official unlock was earlier, the deadline and whether updates remain permitted.
+2. All six source files matched the [supplied archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) byte for byte. Confirm dataset redistribution permission separately.
+3. Review the unresolved advisory and incomplete live evaluation. Confirm Gemini quota and approve the recovery point, migration and exact promotion revision. Follow [deployment and hosted smoke checks](DEPLOYMENT.md) on both hosts before submitting.

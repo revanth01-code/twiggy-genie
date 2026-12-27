@@ -14,7 +14,7 @@ Use one Free Web Service:
 - **Name:** `twiggy-genie-api`
 - **Runtime:** Node
 - **Plan:** Free
-- **Branch:** `main`
+- **Branch:** existing production branch `main`. Only promote an approved revision. Compare the deployed Git SHA on both hosts.
 - **Root directory:** repository root (`.`)
 - **Build command:** `pnpm install --frozen-lockfile && pnpm deploy:build`
 - **Start command:** `pnpm deploy:start`
@@ -65,7 +65,7 @@ Set `sslmode=verify-full` on both PostgreSQL connection URLs. Preserve all provi
 
 Reuse the existing Neon database and branch. Never run `prisma migrate reset` or seed destructively.
 
-Compare the Render database branch with the verified branch privately. The checked branch already has all four migrations and the complete catalogue. Skip both writes on that branch. For a new database only, confirm the direct and pooled URLs point to the same intended branch. Run the following from the repository root with Node 24 and pnpm 10.30.0. Review pending migrations before applying them.
+Confirm the direct and pooled URLs point to the same intended branch. The submission database used four migrations. This branch requires a fifth, 20261227100000_saved_tastes. Review the SQL, confirm a recovery point and run `pnpm exec prisma migrate status` against the approved target. After approval, run `pnpm db:migrate:deploy` before starting the new API. Verify existing counts with `pnpm db:verify`. Never reseed the existing deployment. The full sequence below is for a new database only.
 
 ```powershell
 pnpm db:generate
@@ -104,7 +104,7 @@ The script does not print bearer tokens. It:
 
 The result reports `coldStartLatencyMs` separately from the later health request latency. The readiness deadline also bounds each individual health request.
 
-After release approval, check auto-deploy settings before pushing. Deploy the approved SHA on Render first. Check health, readiness and the SDK smoke, then publish the same revision to Vercel. Verify the public integrations page, sign-in, streaming, preview approval and terminal tracking. If verification fails, restore the previous known-good deployments on both hosts. No database change is needed for this candidate.
+After release approval, check auto-deploy settings before pushing. Deploy the approved SHA on Render first. Check health, readiness and the SDK smoke, then publish the same revision to Vercel. Verify the public integrations page, sign-in, streaming, preview approval and terminal tracking. If verification fails, restore the previous known-good deployments on both hosts. The previous release can ignore the additive taste columns. Preserve data on rollback.
 
 ## MCP Inspector
 
@@ -141,8 +141,19 @@ The [live static export](https://twiggy-genie-two-lime.vercel.app) uses the exis
 
 ## Streaming requirements
 
-Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. No new secrets, services or paid upgrades are required.
+Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. To enable Sarvam for authorized accounts set VOICE_PROVIDERS=sarvam or sarvam,groq, VOICE_USER_IDS to authorized account IDs, SARVAM_API_KEY and optionally GROQ_API_KEY in Render. These values are absent from the base blueprint. Verify billing authorization and microphone permissions. Leave speech disabled if approval is missing.
 
 ## Catalogue packaging
 
 Keep dataset/dishes.json and dataset/restaurants.json at the repository root when starting the API from source or apps/api/dist. The immutable catalogue index loads on process startup and must match the seeded catalogue. A deployment that copies dist alone will lack these files. The existing root-based build and start commands need no new environment settings.
+## Recovery drill
+
+Before approving the migration, record the current API and frontend deployment IDs, Git SHAs and Neon branch. Create a recovery branch at the pre-migration point and verify it opens with the expected counts. If application checks fail, stop new traffic and restore both previous deployments. Leave the additive columns in place. For suspected data damage, isolate writes, restore into a separate branch, reconcile later orders and validate counts and ownership there. Only switch both database URLs after explicit approval. Never overwrite the live branch during the drill.
+
+## Bonus release gates
+
+- [ ] Confirm the public repository creation time against the official unlock and review the approved commit. Verify Vercel and Render Git linkage, production branch and auto-deploy controls. Keep main protected until approval.
+- [ ] Review the fifth migration on a staging branch and verify the production database recovery point. Apply only approved pending migrations. Check catalogue counts without seeding.
+- [ ] Check Render server secrets, Gemini quota and flags, exact CORS origin, simulator, speech keys and account allowlist. Do not expose credentials to the frontend.
+- [ ] Confirm Vercel root, build and export paths above. Set NEXT_PUBLIC_API_URL for Production and Preview separately. An unmatched preview origin needs a separate matching API origin configuration.
+- [ ] After a separately approved deployment, verify health, readiness, evaluation identity, all mandatory tools, current preferences, authenticated streaming, voice fallback, stale preview rejection, second confirmation and tracking on the actual hosts.
