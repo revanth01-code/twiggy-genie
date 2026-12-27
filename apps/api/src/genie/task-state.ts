@@ -25,6 +25,8 @@ export function taskState(
   let selected: z.infer<typeof line>[] | undefined;
   let pending: unknown;
   let proposalLimits: typeof limits | undefined;
+  let recentOrders: string[] | undefined;
+  let afterReceipt = false;
   let found = false;
   for (const [index, m] of messages.slice(1, 9).entries()) {
     if (m.role !== "ASSISTANT") continue;
@@ -33,9 +35,22 @@ export function taskState(
     const events = parsed.data;
     if (events.some((e) => ["error", "order_placed"].includes(e.event))) break;
     const get = (key: string) => events.find((e) => e.event === key)?.data;
+    const lookup = [...events]
+      .reverse()
+      .find(
+        (e) => e.event === "tool_result" && e.data.toolName === "order_history",
+      );
+    if (lookup && !recentOrders && !found) {
+      const ids = z
+        .array(z.string().uuid())
+        .max(5)
+        .safeParse(lookup.data.resultIds);
+      if (ids.success) recentOrders = ids.data;
+    }
     const preview = get("order_preview")?.preview;
     const cart = get("cart_updated")?.cart;
     if (index === 0) {
+      afterReceipt = Boolean(cart || preview);
       const change = publicActionSchema.safeParse(get("action_proposed"));
       if (
         change.success &&
@@ -90,5 +105,12 @@ export function taskState(
       found = true;
     }
   }
-  return { cards, limits: proposalLimits ?? limits, selected, pending };
+  return {
+    recentOrders,
+    afterReceipt,
+    cards,
+    limits: proposalLimits ?? limits,
+    selected,
+    pending,
+  };
 }

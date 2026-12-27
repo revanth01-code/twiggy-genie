@@ -45,3 +45,11 @@ The static client streams authenticated chat with public tool summaries and refr
 A unique internal reply key binds a duplicate request to its own persisted response. If the response is missing, reconcile cart and order state before initiating any new action. A database failure after an MCP write can leave that write committed. This is not an atomic transaction across services.
 
 The browser reconnects to authenticated order SSE for a fresh status snapshot after interruptions. The simulator persists transitions through PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Delivery and cancellation end tracking. See [event contracts](docs/GENIE_API.md) and [operations](docs/ISSUES_AND_RESOLUTIONS.md).
+
+## Conversational reorder
+
+The simplified agent can read up to five owned orders per lookup by dish, cuisine, status, recency or placement day in Asia/Kolkata. It defaults to deliveries. A miss stops the lookup. A match permits one more lookup for details. The service projects at most eight lines per order and excludes addresses and confirmation material. A truncated order cannot be proposed.
+
+History references are scoped to the signed-in customer. A fresh read must match the selected delivery and dish IDs. The optional comparison reads current spice and price for ranking alternatives. Only live discovery supplies eligible alternatives. Repeating a meal uses the existing authenticated cart and menu tools to check the selection, show changes from historical unit prices and calculate the combined total. Each line requires separate approval and revalidation. Stopping midway leaves approved lines in the cart. Checkout requires a new version-bound preview and retains the second approval above ₹2,000.
+
+On a direct reply to a preview or cart receipt, removal and clearing are available through cart controls. A refusal cannot generate those proposals. History and reorder are local Genie capabilities. The external MCP tool list is unchanged.

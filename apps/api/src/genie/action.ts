@@ -7,6 +7,18 @@ import { byDish } from "./vocabulary.js";
 import type { ToolCall } from "./tool-registry.js";
 import type { ToolSpec } from "./tool-loop.js";
 
+const repeatLines = z
+  .array(
+    z.strictObject({
+      dish_id: z.string().regex(/^D\d{4}$/),
+      quantity: z.number().int().min(1).max(20),
+      historicalPaise: z.number().int().positive(),
+    }),
+  )
+  .min(1)
+  .max(8);
+export type RepeatLines = z.infer<typeof repeatLines>;
+
 const action = z.object({
   actionId: z.string().uuid(),
   expiresAt: z.number(),
@@ -21,6 +33,7 @@ const action = z.object({
   args: z.record(z.unknown()),
   summary: z.string(),
   limits: constraintsSchema.optional(),
+  repeat: repeatLines.optional(),
 });
 
 const cart = cartOutput.cart;
@@ -73,6 +86,7 @@ export async function propose(
   args: Record<string, unknown>,
   profileVersion: number,
   limits: z.infer<typeof constraintsSchema> = {},
+  repeat?: RepeatLines,
 ) {
   const base = {
     actionId: randomUUID(),
@@ -81,6 +95,7 @@ export async function propose(
     args,
     profileVersion,
     limits,
+    repeat,
   };
   if (name === "cancel_order") {
     const order = orderSchema.parse(
@@ -159,7 +174,7 @@ export async function propose(
       (op === "swap" && (!old || c.items.some((i) => i.dishId === id)))
     )
       throw new ActionError("Check the dish and current restaurant.");
-    const m = menu.parse(
+    const checked = menu.safeParse(
       await call("get_menu", {
         restaurant_id: branch,
         limit: 100,
@@ -167,6 +182,59 @@ export async function propose(
         ...(max_total != null && { max_price: max_total }),
       }),
     );
+    if (!checked.success)
+      throw new ActionError(
+        "The restaurant is closed or its eligible menu is unavailable.",
+      );
+    const m = checked.data;
+    if (repeat) {
+      if (
+        name !== "add_to_cart" ||
+        repeat[0]?.dish_id !== id ||
+        repeat[0].quantity !== args.quantity ||
+        new Set(repeat.map((i) => i.dish_id)).size !== repeat.length ||
+        m.restaurant.id !== branch
+      )
+        throw new ActionError("Invalid meal selection.");
+      let total = c.totalPaise;
+      const details = repeat.map((line, index) => {
+        const current = m.items.find((d) => d.id === line.dish_id);
+        if (!current)
+          throw new ActionError(
+            line.dish_id +
+              " is unavailable under current restrictions. No substitution made.",
+          );
+        const already =
+          c.items.find((i) => i.dishId === line.dish_id)?.quantity ?? 0;
+        if (already + line.quantity > 20)
+          throw new ActionError("Quantity exceeded.");
+        total += current.pricePaise * line.quantity;
+        return (
+          (index ? "Next approval: " : "Approve now: ") +
+          line.quantity +
+          " × " +
+          current.name +
+          " (" +
+          current.id +
+          ") · " +
+          money(current.pricePaise) +
+          " each" +
+          (line.historicalPaise !== current.pricePaise
+            ? " (previously " + money(line.historicalPaise) + ")"
+            : "")
+        );
+      });
+      if (total > budget)
+        throw new ActionError(
+          "The selected meal exceeds the remaining budget.",
+        );
+      summary = [
+        m.restaurant.name,
+        ...details,
+        "Cart after all approvals · " + money(total),
+      ].join("\n");
+      return action.parse({ ...base, version: c.version, summary });
+    }
     const dish = m.items.find((d) => d.id === id);
     if (!dish || m.restaurant.id !== branch)
       throw new ActionError("Dish unavailable under current limits.");
@@ -203,6 +271,7 @@ export async function approveChange(
   previous: { role: string; structuredEvents: unknown } | undefined,
   id: string,
   profileVersion: number,
+  next?: (change: z.infer<typeof action>) => void,
 ) {
   const events = z
     .array(z.object({ event: z.string(), data: z.unknown() }))
@@ -224,7 +293,14 @@ export async function approveChange(
   const args = z
     .record(z.unknown())
     .parse(specs.find((t) => t.name === p.name)?.inputSchema.parse(p.args));
-  const fresh = await propose(call, p.name, args, profileVersion, p.limits);
+  const fresh = await propose(
+    call,
+    p.name,
+    args,
+    profileVersion,
+    p.limits,
+    p.repeat,
+  );
   if (
     fresh.version !== p.version ||
     fresh.summary !== p.summary ||
@@ -242,7 +318,28 @@ export async function approveChange(
       money(order.totalPaise)
     );
   }
-  return cartReceipt(
-    (await call(p.name, { ...args, expected_version: p.version })).cart,
-  );
+  const updated = (await call(p.name, { ...args, expected_version: p.version }))
+    .cart;
+  const receipt = cartReceipt(updated);
+  const rest = p.repeat?.slice(1);
+  if (next && rest?.[0]) {
+    const { dish_id, quantity } = rest[0];
+    // Never replay a successful add if the next line cannot be proposed.
+    try {
+      const change = await propose(
+        async (name, input) =>
+          name === "view_cart" ? { cart: updated } : call(name, input),
+        "add_to_cart",
+        { dish_id, quantity },
+        profileVersion,
+        p.limits,
+        rest,
+      );
+      next(change);
+      return receipt + "\n" + change.summary;
+    } catch {
+      return receipt + "\nRemaining items need a fresh review.";
+    }
+  }
+  return receipt;
 }

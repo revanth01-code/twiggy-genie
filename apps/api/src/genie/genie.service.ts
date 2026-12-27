@@ -1,5 +1,6 @@
 import { CommerceError } from "../common/errors.js";
 import { cartOutput, searchOutput } from "../mcp/contracts.js";
+import { installHistory } from "./reorder.js";
 import { taskState } from "./task-state.js";
 import { Discovery, verifiedNumbers } from "./discovery.js";
 import { ActionError, approveChange, propose } from "./action.js";
@@ -56,7 +57,7 @@ import { selectTools } from "./intent.js";
 const SIMPLE_AGENT_SYSTEM_PROMPT =
   "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed. " +
   "Understand mixed scripts, transliteration and imperfect spelling directly. Reply in the customer's requested language or mirror their latest conversational language, script and register, including Hindi, Hinglish, Telugu and Telugu-English. UI actions do not change language. " +
-  "A language switch alone continues the task. Resolve references by displayed order. Retain quantities, diet, exclusions and limits unless explicitly corrected. Distinguish exclusions and negated changes from positive requests. Never treat chat as authorization or claim a proposed change happened. Direct checkout to the preview control.";
+  "A language switch alone continues the task. Resolve references by displayed order. Retain quantities, diet, exclusions and limits unless explicitly corrected. Distinguish exclusions and negated changes from positive requests. Never treat chat as authorization or claim a proposed change happened. Direct checkout to the preview control. Declining a preview leaves the cart and existing orders unchanged. Use order_history then reorder_items to repeat a delivery. For cheaper or milder alternatives inspect current menu or search, present choices without adding.";
 
 export interface GenieTurnInput {
   conversationId: string;
@@ -298,6 +299,10 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       const defaults = task.limits;
       const discovery = new Discovery(user.city, defaults,previous?.filters);
       const verifiedPrices:number[]=[];
+      const publish = (change:Awaited<ReturnType<typeof propose>>)=>{
+        emit("action_proposed",change);
+        say(change.summary);
+      };
       const simpleCall: ToolCall = async (name, args) => {
         if (["add_to_cart", "update_cart", "set_order_constraints", "cancel_order"].includes(name)) {
           if ((name==="add_to_cart" || args.operation==="swap") && !discovery.canSelect(args.new_dish_id??args.dish_id))
@@ -305,8 +310,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
           if (input.selection && input.selection.dishId !== (args.new_dish_id ?? args.dish_id))
             throw new ActionError("Selection mismatch.");
           const change = await propose(invoke, name, args, user.profileVersion, discovery.activeLimits);
-          emit("action_proposed", change);
-          say(change.summary);
+          publish(change);
           return {};
         }
         if (name === "search_restaurants" || name === "get_menu") {
@@ -339,7 +343,28 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
       const specs = toolSetToSpecs(simpleRegistry);
       if (!input.selection && !input.actionId) specs.push(preferenceTool(user));
       discovery.configure(specs,input.selection?.dishId);
-      if (input.actionId) return say(await approveChange(invoke, specs, conversation.messages[1], input.actionId, user.profileVersion));
+      if (input.actionId) return say(await approveChange(invoke, specs, conversation.messages[1], input.actionId, user.profileVersion, change=>emit("action_proposed",change)));
+      if (!input.selection) {
+        // A displayed history reference is never a live add capability.
+        if (task.recentOrders && !previous) {
+          const add = specs.find(t => t.name === "add_to_cart");
+          if (add) add.enabled = () => false;
+        }
+        installHistory(specs, user, discovery, invoke, publish, verifiedPrices, emit);
+      }
+      if (conversation.pendingApprovalStage !== "NONE" || task.afterReceipt) {
+        const edit=specs.find(t=>t.name==="update_cart");
+        if (edit) {
+          // A reply to checkout or a receipt cannot authorize destructive edits.
+          const dishId = selectionSchema.shape.dishId;
+          const quantity = z.number().int().min(1).max(20);
+          edit.inputSchema = z.discriminatedUnion("operation", [
+            z.strictObject({ operation: z.literal("set_quantity"), dish_id: dishId, quantity }),
+            z.strictObject({ operation: z.literal("swap"), old_dish_id: dishId, new_dish_id: dishId, quantity: quantity.optional() })
+          ]);
+          edit.description="Only change quantity or swap when explicitly requested. For removal or clearing, direct the customer to the cart controls. Declining checkout needs no tool.";
+        }
+      }
       specs.push(discovery.refinement(invoke), discovery.selection(input.clientMessageId));
       const privateValues = [user.address, conversation.pendingConfirmationId, conversation.pendingChallengeId]
         .filter((v): v is string => Boolean(v));
@@ -359,14 +384,14 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
         simpleHistory.unshift({role:m.role==="USER"?"user":"assistant",content});
       }
       if (simpleHistory[0]?.role === "assistant") simpleHistory.shift();
-      if ((previous?.items.length || Object.keys(defaults).length || task.pending || task.selected) && simpleHistory.length) {
+      if ((previous?.items.length || Object.keys(defaults).length || task.pending || task.selected || task.recentOrders) && simpleHistory.length) {
         const last = simpleHistory[simpleHistory.length-1]!;
         const references=previous?.items.map(i=>[i.id,i.name,i.restaurantId,i.restaurantName,i.pricePaise/100,i.estimatedEtaMinutes]);
         last.content = "Prior task references only: " + JSON.stringify({
           previous:input.selection ? undefined : references,
           selected:input.selection ? references?.find(row=>row[0]===input.selection?.dishId) : undefined,
           limits:defaults,filters:previous?.filters,
-          lastCart:task.selected,pending:task.pending})+"\nCurrent customer message: "+last.content;
+          priorOrderIds:task.recentOrders,lastCart:task.selected,pending:task.pending})+"\nCurrent customer message: "+last.content;
       }
       for (const m of simpleHistory)
         m.content = privateValues.reduce((s,v)=>s.replaceAll(v,"[private]"),m.content);

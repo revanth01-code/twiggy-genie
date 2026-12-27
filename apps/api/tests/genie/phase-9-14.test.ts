@@ -19,7 +19,7 @@ vi.mock("../../src/config/prisma.js", () => ({
   prisma: {
     order: { findMany: state.deliveries },
     dish: { findMany: state.dishes },
-    genieConversation: { findFirstOrThrow: state.find },
+    genieConversation: { findFirstOrThrow: state.find, update: vi.fn() },
   },
 }));
 vi.mock("../../src/genie/mcp-client.js", () => ({
@@ -1103,3 +1103,62 @@ it("keeps proposal quantity and constraints across a change of script without gr
   expect(wire).toContain("peanut");
   expect(state.call.mock.calls.map((c) => c[0])).not.toContain("add_to_cart");
 });
+
+it("re-reads a delivered meal after switching languages and checks its current menu", async () => {
+  const past = {
+    id: order.id,
+    status: "DELIVERED",
+    placedAt: new Date(),
+    items: [
+      {
+        originalDishId: dish.id,
+        dishNameSnapshot: dish.name,
+        unitPricePaise: 25000,
+        quantity: 1,
+      },
+    ],
+  };
+  state.deliveries.mockResolvedValue([past]);
+  tool("order_history", { limit: 1 });
+  step([{ text: "आपका आखिरी खाना" }]);
+  await turn(undefined, undefined, "पिछला खाना क्या था?");
+  tool("order_history", { order_id: order.id });
+  tool("reorder_items", {
+    order_id: order.id,
+    items: [{ dish_id: dish.id, quantity: 1 }],
+    max_total: 600,
+    excluded_allergens: ["peanut"],
+  });
+  const r = await turn(undefined, undefined, "అదే మళ్ళీ కావాలి, peanut వద్దు");
+  expect(r.event("action_proposed")?.name).toBe("add_to_cart");
+  expect(r.content).toContain("previously ₹250");
+  expect(fetchMock.mock.calls[2]?.[1].body).toContain("priorOrderIds");
+  expect(state.call.mock.calls.map((c) => c[0])).toEqual([
+    "view_cart",
+    "get_menu",
+  ]);
+  expect(state.call.mock.calls[1]?.[1]).toMatchObject({
+    excluded_allergens: ["peanut"],
+    max_price: 600,
+  });
+});
+
+it.each(["remove", "clear"])(
+  "blocks a model-generated %s on checkout refusal",
+  async (operation) => {
+    history.unshift({
+      role: "ASSISTANT",
+      content: "Preview",
+      structuredEvents: [{ event: "order_preview", data: { preview: cart } }],
+    });
+    tool(
+      "update_cart",
+      operation === "clear" ? { operation } : { operation, dish_id: dish.id },
+    );
+    step([{ text: "సరే" }]);
+    const r = await turn(undefined, undefined, "ఆర్డర్ చేయకు");
+    expect(r.content).toBe("సరే");
+    expect(r.event("action_proposed")).toBeUndefined();
+    expect(state.call).not.toHaveBeenCalled();
+  },
+);

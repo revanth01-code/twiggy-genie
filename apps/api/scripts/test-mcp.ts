@@ -1,3 +1,4 @@
+import { pastMeals } from "../src/orders/history.js";
 import dotenv from "dotenv";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -424,6 +425,12 @@ async function main(): Promise<void> {
           );
           if (cancelled.isError) throw new McpAssertion("MCP cancel_order failed");
 
+          if (!subject) throw new McpAssertion("Missing owner identity");
+          const history = await pastMeals({ id: subject }, { status: "ALL" });
+          if (history.length !== 1 || history[0]?.order_id !== ownedOrderId || history[0].status !== "CANCELLED")
+            throw new McpAssertion("Confirmation replay or cancellation changed the expected history");
+          if ((await pastMeals({ id: subject }, {})).length)
+            throw new McpAssertion("Cancelled order became a reorder candidate");
           const update = await callTool(client, "update_cart", { operation: "clear" }, "Cart mutation");
           if (update.isError) throw new McpAssertion("MCP update_cart failed");
         } else if (subject === decodeJwt(tokenB).sub) {
@@ -440,6 +447,8 @@ async function main(): Promise<void> {
             if (!result.isError) throw new McpAssertion("MCP allowed a Jain user to add a non-Jain dish");
           }
           if (ownedOrderId) {
+            if (!subject || (await pastMeals({ id: subject }, { status: "ALL", order_id: ownedOrderId })).length)
+              throw new McpAssertion("History exposed a different owner's order");
             const foreignTrack = await callTool(
               client,
               "track_order",
