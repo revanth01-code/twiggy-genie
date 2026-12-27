@@ -11,3 +11,7 @@ Live verification used 30 provider requests across two iterations (estimated US$
 ## Conversational reorder branch
 
 Live checks used 25 Gemini requests and an estimated US$0.0157278 across iterations. A Hindi history lookup and mixed-language edit selected only two portions of D2114 from a two-line delivery. Explicit checkout for ₹544 created one new simulated order. Replay left the order count unchanged. A separate Telugu refusal preserved the approved cart. All six cheaper, milder alternatives matched the checked catalogue constraints. A date miss originally led to repeated lookups and INVALID_TOOL_ARGUMENTS. The corrected run stopped at the requested date and answered without mutation. This verification is separate from M6.
+
+## Voice-assisted ordering branch
+
+Browser recognition and read-aloud use the existing text conversation. Controlled adapter tests are separate from live Gemini checks of reviewed text. The latter used nine requests, 16,305 input and 534 output tokens (estimated US$0.0062265). Telugu discovery and a Hindi/Hinglish reorder used live tools. One approved simulated checkout was idempotent on replay. No paid speech recognition or acoustic accuracy measurement was performed.

@@ -163,3 +163,13 @@ Preview tokens are cryptographically random, stored as SHA-256 hashes and expire
 - Nine tasks failed, including incomplete orders, clarification and relevance misses. Two original cases cannot fully demonstrate their guardrails. Read the [scoring limitations](docs/EVALUATION.md#failure-interpretation).
 - Cold starts, model variability and quotas affect chat. One API process runs the simulator and limits sandbox issuance. Evaluation users persist.
 - Review [security and dependency exposure](docs/ISSUES_AND_RESOLUTIONS.md) and [submission gates](docs/SUBMISSION.md) before release. No real payments or deliveries.
+
+## Voice ordering on the local bonus branch
+
+Use HTTPS or localhost. In Genie choose English (India), हिन्दी or తెలుగు. Tap Dictate to start and tap Stop to finish, or hold while speaking and release. Cancel or press Escape to discard a recording. Dictation stops after 30 seconds. Review the editable message carefully, especially quantities, prices, allergies and negations. Send it like any other chat message. Use the visible approval buttons for changes and checkout. Read aloud, stop and replay are optional.
+
+This build uses browser SpeechRecognition (including the prefixed implementation) and SpeechSynthesis. Browser vendors may process speech remotely. Language availability, mixed-language recognition, installed voices and permission behavior vary. If voice is unavailable, type instead. Twiggy receives the submitted text as ordinary authenticated chat and retains it in conversation history. It does not upload or store recordings. There is no speech API key, server audio endpoint or new environment variable to configure.
+
+### Comparing recognition quality
+
+With consent, record the same speakers and devices in quiet and noisy rooms. Keep clips and reference transcripts under ignored temporary/ only. Include Indian English, Hindi, Hinglish, Telugu and Telugu-English. Include catalogue names, amounts, quantities, allergy exclusions, approval and refusal. Mark the intended constraints before testing. After provider authorization and cost approval, compare identical files with [Sarvam transcription](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) and [Groq Whisper](https://console.groq.com/docs/speech-to-text). For browser-only recognition, repeat the same utterances live and label that comparison separately. Record exact dish, amount, quantity, allergy and polarity matches, missed negations, latency to final text and estimated charge per clip. Review every safety mismatch before comparing overall word error or cost. No real microphone benchmark is claimed here.

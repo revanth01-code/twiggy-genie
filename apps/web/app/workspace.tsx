@@ -1,5 +1,5 @@
 import { Answer, Choices } from "./answer";
-import { Voice, Speak } from "./voice";
+import { Voice, Speak, silence } from "./voice";
 import { follow, type Api, type Status } from "./api";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -428,6 +428,8 @@ export default function Workspace({
   const [busy, working] = useState(false),
     [loading, load] = useState(true),
     [uncertain, lock] = useState(false);
+  const [voiceDraft, markVoice] = useState(false),
+    [capturing, capture] = useState(false);
   const [text, write] = useState(draft),
     [live, stream] = useState<Line[]>([]),
     [rev, reload] = useState(0);
@@ -571,6 +573,8 @@ export default function Workspace({
   }
   function start() {
     if (guard.current) return;
+    silence();
+    markVoice(false);
     location.hash = "chat";
     setActive(undefined);
     select(undefined);
@@ -582,6 +586,7 @@ export default function Workspace({
   }
   async function action(fn: () => Promise<void>) {
     if (guard.current || loading || uncertain) return;
+    silence();
     guard.current = true;
     working(true);
     error("");
@@ -612,7 +617,16 @@ export default function Workspace({
     actionId?: string,
   ) {
     const msg = value.trim();
-    if (!msg || blocked) return;
+    if (!msg || blocked || capturing || guard.current) return;
+    if (voiceDraft && !button && isPureApproval(msg)) {
+      error(
+        "Voice cannot confirm an order. Review the cart and use Confirm order.",
+      );
+      open("cart");
+      return;
+    }
+    silence();
+    markVoice(false);
     const approving = button || isPureApproval(msg);
     if (
       approving &&
@@ -702,6 +716,8 @@ export default function Workspace({
       if (chatId === t.id) {
         setActive(undefined);
         select(undefined);
+        silence();
+        markVoice(false);
         location.hash = "chat";
       }
       if (history.length === 1 && index > 1) paginate(index - 1);
@@ -946,7 +962,26 @@ export default function Workspace({
                   {money(preview.totalPaise)} →
                 </button>
               )}
-              <Voice key={chatId ?? "new"} disabled={blocked} write={write} />
+              <Voice
+                key={chatId ?? "new"}
+                disabled={blocked}
+                processing={busy}
+                review={voiceDraft && !!text}
+                onActive={capture}
+                onDraft={({ text: words }) => {
+                  const combined = [text.trim(), words]
+                    .filter(Boolean)
+                    .join(" ");
+                  if (combined.length > 4000) {
+                    error("Draft too long. Shorten it and dictate again.");
+                    return;
+                  }
+                  error("");
+                  markVoice(true);
+                  write(combined);
+                  input.current?.focus();
+                }}
+              />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -959,6 +994,7 @@ export default function Workspace({
                   aria-label="Message Genie"
                   ref={input}
                   value={text}
+                  readOnly={capturing}
                   maxLength={4000}
                   onChange={(e) => write(e.target.value)}
                   onKeyDown={(e) => {
@@ -985,7 +1021,7 @@ export default function Workspace({
                   <button
                     className="send"
                     aria-label="Send message"
-                    disabled={blocked || !text.trim()}
+                    disabled={blocked || capturing || !text.trim()}
                   >
                     <ArrowUp />
                   </button>

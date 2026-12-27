@@ -53,3 +53,7 @@ The simplified agent can read up to five owned orders per lookup by dish, cuisin
 History references are scoped to the signed-in customer. A fresh read must match the selected delivery and dish IDs. The optional comparison reads current spice and price for ranking alternatives. Only live discovery supplies eligible alternatives. Repeating a meal uses the existing authenticated cart and menu tools to check the selection, show changes from historical unit prices and calculate the combined total. Each line requires separate approval and revalidation. Stopping midway leaves approved lines in the cart. Checkout requires a new version-bound preview and retains the second approval above ₹2,000.
 
 On a direct reply to a preview or cart receipt, removal and clearing are available through cart controls. A refusal cannot generate those proposals. History and reorder are local Genie capabilities. The external MCP tool list is unchanged.
+
+## Voice-assisted chat
+
+A browser speech adapter owns a single finite recognition session. Interim, duplicate, cancelled, empty and oversized results cannot submit chat. The client preserves final text for editing, blocks dictated approval phrases and uses existing cart and preview controls. The standard authenticated SSE path processes reviewed messages, including history and reorder requests. Recognition and read-aloud playback interrupt one another. Navigation, hiding the page and unmounting stop active speech. No speech-specific commerce path, server upload, credential or audio persistence is used.
