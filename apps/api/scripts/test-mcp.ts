@@ -1,4 +1,5 @@
 import { pastMeals } from "../src/orders/history.js";
+import { z } from "zod";
 import dotenv from "dotenv";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -118,6 +119,8 @@ function createTransport(url: string, token: string): StreamableHTTPClientTransp
   });
 }
 
+const categorySchema = z.object({error:z.object({code:z.string().regex(/^[A-Z_]{1,64}$/)})});
+const cartState = z.object({cart:z.object({version:z.number(),totalPaise:z.number(),items:z.array(z.object({dishId:z.string(),quantity:z.number()})),constraints:z.object({minSpiceLevel:z.number().nullable().optional()})})});
 async function callTool(
   client: Client,
   name: string,
@@ -125,9 +128,11 @@ async function callTool(
   category = "MCP tool invocation"
 ) {
   const result = await measure(`${category}: ${name}`, () => client.callTool({ name, arguments: args }));
+  const categoryResult = categorySchema.safeParse(result.structuredContent);
   console.info(JSON.stringify({
     scope: "test-mcp",
     event: "tool_result",
+    errorCode: categoryResult.success ? categoryResult.data.error.code : undefined,
     operation: name,
     isError: result.isError === true,
     at: new Date().toISOString()
@@ -326,10 +331,13 @@ async function main(): Promise<void> {
           const add = await callTool(client, "add_to_cart", { dish_id: "D2114", quantity: 1 }, "Cart mutation");
           if (add.isError) throw new McpAssertion("MCP add_to_cart failed");
 
+          const beforeSwap = cartState.parse((await callTool(client,"view_cart",{})).structuredContent).cart;
+          if (beforeSwap.constraints.minSpiceLevel !== 3 || beforeSwap.items[0]?.dishId !== "D2114")
+            throw new McpAssertion("Incorrect swap preconditions");
           const mild = await callTool(client, "update_cart", {
             operation: "swap", old_dish_id: "D2114", new_dish_id: "D2101"
           }, "Cart guardrail");
-          if (!mild.isError || !JSON.stringify(mild.structuredContent).includes("CART_CONSTRAINT_CONFLICT"))
+          if (!mild.isError || categorySchema.parse(mild.structuredContent).error.code !== "CART_CONSTRAINT_CONFLICT")
             throw new McpAssertion("MCP swap must enforce the minimum spice level");
           const unsafe = await callTool(client, "add_to_cart", { dish_id: "D0002", quantity: 1 }, "Cart guardrail");
           if (!unsafe.isError) throw new McpAssertion("MCP allowed a vegetarian user's nonveg dish");
@@ -382,6 +390,19 @@ async function main(): Promise<void> {
           const cart = await callTool(client, "view_cart", {});
           if (cart.isError) throw new McpAssertion("MCP view_cart failed");
 
+          if (JSON.stringify(cartState.parse(cart.structuredContent).cart) !== JSON.stringify(beforeSwap))
+            throw new McpAssertion("Rejected mutation changed cart, limits or version");
+          if (!subject) throw new McpAssertion("Missing sandbox identity");
+          const expiring = await callTool(client,"preview_order",{});
+          const expiredId = z.object({preview:z.object({confirmation_id:z.string().min(32)})}).parse(expiring.structuredContent).preview.confirmation_id;
+          const aged = await prisma.orderConfirmation.updateMany({
+            where:{userId:subject,user:{isSandbox:true},consumedAt:null,invalidatedAt:null},
+            data:{expiry:new Date(Date.now()-1000)}
+          });
+          if(aged.count!==1)throw new McpAssertion("Expiry fixture was not isolated");
+          const expired = await callTool(client,"place_order",{confirmation_id:expiredId});
+          if(!expired.isError || categorySchema.parse(expired.structuredContent).error.code!=="CONFIRMATION_EXPIRED")
+            throw new McpAssertion("Expired confirmation accepted or wrong error");
           const preview = await callTool(client, "preview_order", {}, "Confirmation operation");
           if (preview.isError) throw new McpAssertion("MCP preview_order failed");
           const previewData = preview.structuredContent as
@@ -486,6 +507,9 @@ async function main(): Promise<void> {
           );
           if (highValueAdd.isError) throw new McpAssertion("MCP high-value add_to_cart failed");
 
+          const highCart = cartState.parse((await callTool(client,"view_cart",{})).structuredContent).cart;
+          if (highCart.totalPaise <= 200000 || highCart.items[0]?.quantity!==5)
+            throw new McpAssertion("Incorrect high-value preconditions");
           const firstPreview = await callTool(client, "preview_order", {}, "High-value confirmation");
           if (firstPreview.isError) throw new McpAssertion("MCP high-value preview failed");
           const firstPreviewData = firstPreview.structuredContent as
