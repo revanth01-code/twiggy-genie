@@ -6,6 +6,7 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
 }) => {
   const id = randomUUID(),
     now = new Date().toISOString();
+  const uploads: Buffer[] = [];
   const requests: unknown[] = [];
   const preview = {
     previewVersion: randomUUID(),
@@ -27,6 +28,16 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
   };
   await page.addInitScript(() => {
     sessionStorage.setItem("twiggy.session", "voice-test-session");
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        const audio = new AudioContext();
+        const output = audio.createMediaStreamDestination();
+        const tone = audio.createOscillator();
+        tone.connect(output);
+        tone.start();
+        return output.stream;
+      },
+    });
     let attempts = 0;
     class Recognition {
       lang = "";
@@ -65,6 +76,24 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
     };
     if (request.method() === "OPTIONS")
       return route.fulfill({ headers, status: 204 });
+    if (path === "speech") {
+      expect(request.headers().authorization).toBe("Bearer voice-test-session");
+      if (request.method() === "GET")
+        return route.fulfill({
+          headers,
+          json: { providers: ["sarvam", "groq"] },
+        });
+      expect(request.headers()["content-type"]).toBe("audio/wav");
+      const data = request.postDataBuffer()!;
+      expect(data.toString("ascii", 0, 4)).toBe("RIFF");
+      expect(data.readUInt32LE(40)).toBe(data.length - 44);
+      uploads.push(data);
+      const provider = new URL(request.url()).searchParams.get("provider");
+      return route.fulfill({
+        headers,
+        json: { provider, text: "రెండు దోసలు", durationMs: 500, latencyMs: 20 },
+      });
+    }
     if (request.method() === "POST") {
       expect(request.headers().authorization).toBe("Bearer voice-test-session");
       requests.push(request.postDataJSON());
@@ -154,6 +183,26 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
   await button("Send message").click();
   expect(requests).toEqual([]);
   await page.keyboard.press("Escape");
+  await box.fill("");
+  await page.getByLabel("Speech provider").selectOption("compare");
+  await button("Dictate").click();
+  await expect(page.getByLabel("Microphone level")).toBeVisible();
+  await button("Cancel").click();
+  expect(uploads).toHaveLength(0);
+  await button("Dictate").click();
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Microphone level")
+        .evaluate((el) => (el as HTMLMeterElement).value),
+    )
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(600); // capture a known-length synthetic tone
+  await button("Listening · Stop").click();
+  await expect(box).toHaveValue("రెండు దోసలు");
+  expect(uploads).toHaveLength(2);
+  expect(uploads[0]!.equals(uploads[1]!)).toBe(true);
+  expect(requests).toEqual([]);
   await box.fill("Last order se dosa repeat karo, peanuts nahi");
   await box.press("Enter");
   await expect.poll(() => requests.length).toBe(1);

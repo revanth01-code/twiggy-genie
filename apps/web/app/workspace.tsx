@@ -963,6 +963,7 @@ export default function Workspace({
                 </button>
               )}
               <Voice
+                api={api}
                 key={chatId ?? "new"}
                 disabled={blocked}
                 processing={busy}

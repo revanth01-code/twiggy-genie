@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Api } from "./api";
+import { capabilities, recorder, type Vendor, type Reading } from "./recording";
 import { Mic, Square, Volume2 } from "lucide-react";
 import {
   browserSpeech,
@@ -47,21 +49,46 @@ function useAudioCleanup() {
 }
 
 export function Voice({
+  api,
   disabled,
   processing,
   onDraft,
   onActive,
   review,
 }: {
+  api: Api;
   disabled: boolean;
   processing: boolean;
   onDraft: (value: Transcript) => void;
   onActive: (active: boolean) => void;
   review: boolean;
 }) {
-  const provider = useBrowser() ? browserSpeech(window) : undefined;
+  const browser = useBrowser() ? browserSpeech(window) : undefined;
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [choice, choose] = useState("browser");
+  const [level, setLevel] = useState(0);
+  const [rows, compare] = useState<Reading[]>([]);
+  useEffect(() => {
+    if (
+      !window.MediaRecorder ||
+      !window.AudioContext ||
+      !window.OfflineAudioContext ||
+      !navigator.mediaDevices
+    )
+      return;
+    const abort = new AbortController();
+    void api
+      .get("speech", capabilities, "GET", undefined, abort.signal)
+      .then(({ providers }) => {
+        if (!abort.signal.aborted) setVendors(providers);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [api]);
   const session = useRef<Session | null>(null);
-  const [phase, setPhase] = useState<"idle" | "listening" | "pending">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "opening" | "listening" | "pending"
+  >("idle");
   const [lang, language] = useState<Language>("en-IN");
   const [notice, report] = useState("");
   const press = useRef<number | null>(null);
@@ -70,6 +97,13 @@ export function Voice({
   useEffect(() => {
     if (disabled) silence();
   }, [disabled]);
+  const selected = !browser && choice === "browser" ? vendors[0] : choice;
+  const targets = vendors.filter(
+    (p) => selected === "compare" || selected === p,
+  );
+  const provider = targets.length
+    ? recorder(api, targets, setLevel, compare, () => setPhase("listening"))
+    : browser;
   function start() {
     if (!provider || disabled || session.current) return;
     silence();
@@ -88,7 +122,9 @@ export function Voice({
       onActive(false);
     };
     release = cancel;
-    setPhase("listening");
+    setPhase(targets.length ? "opening" : "listening");
+    compare([]);
+    setLevel(0);
     onActive(true);
     report("");
     try {
@@ -152,14 +188,40 @@ export function Voice({
             ) : (
               <Mic size={16} />
             )}
-            {phase === "listening"
-              ? "Listening · Stop"
-              : phase === "pending"
-                ? "Transcribing…"
-                : notice
-                  ? "Retry dictation"
-                  : "Dictate"}
+            {phase === "opening"
+              ? "Opening mic…"
+              : phase === "listening"
+                ? "Listening · Stop"
+                : phase === "pending"
+                  ? "Transcribing…"
+                  : notice
+                    ? "Retry dictation"
+                    : "Dictate"}
           </button>
+          {vendors.length > 0 && !active && (
+            <select
+              aria-label="Speech provider"
+              value={selected}
+              onChange={(e) => {
+                choose(e.target.value);
+                compare([]);
+                report("");
+              }}
+            >
+              {browser && <option value="browser">Browser</option>}
+              {vendors.map((v) => (
+                <option key={v} value={v}>
+                  {v === "sarvam" ? "Sarvam" : "Groq Whisper"}
+                </option>
+              ))}
+              {vendors.length === 2 && (
+                <option value="compare">Compare both</option>
+              )}
+            </select>
+          )}
+          {targets.length > 0 && phase === "listening" && (
+            <meter aria-label="Microphone level" value={level} max={1} />
+          )}
           {active ? (
             <button type="button" onClick={silence}>
               Cancel
@@ -181,6 +243,31 @@ export function Voice({
               <option value="te-IN">తెలుగు</option>
             </select>
           )}
+          {targets.length > 0 && !active && (
+            <span>
+              Audio goes to {targets.join(" and ")} for transcription. Provider
+              charges may apply. Stop to upload or cancel to discard.
+            </span>
+          )}
+          {rows.length > 0 && (
+            <div className="speechComparison">
+              {rows.map((r) => (
+                <p key={r.provider}>
+                  <strong>{r.provider}</strong>{" "}
+                  {r.text ? (
+                    <>
+                      {r.latencyMs} ms ·{" "}
+                      {((r.durationMs ?? 0) / 1000).toFixed(1)} s<br />
+                      {r.text}
+                    </>
+                  ) : (
+                    "Unavailable"
+                  )}
+                </p>
+              ))}
+              Review the first available transcript in the editor.
+            </div>
+          )}
           <span role="status">
             {processing
               ? "Processing with Genie…"
@@ -191,7 +278,9 @@ export function Voice({
                 : notice ||
                   (review
                     ? "Review the transcript below before sending."
-                    : "Tap or hold to talk. Your browser vendor may process audio.")}
+                    : targets.length
+                      ? "Tap or hold to talk · 28 seconds max."
+                      : "Tap or hold to talk. Your browser vendor may process audio.")}
           </span>
         </>
       ) : (

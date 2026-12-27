@@ -1,3 +1,4 @@
+import { speechRoutes } from "./routes/speech.js";
 import dotenv from "dotenv";
 import { resolve } from "node:path";
 dotenv.config({ path: resolve(process.cwd(), ".env") });
@@ -78,6 +79,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
   });
 
+  await app.register(speechRoutes);
   await registerHealthRoutes(app);
   await registerAuthRoutes(app);
   if (env.enableEvalToken) await registerEvalRoutes(app);

@@ -179,9 +179,9 @@ export function client(token = "", expire = () => {}) {
       method,
       headers: {
         ...(token ? { Authorization: "Bearer " + token } : {}),
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined ? { "Content-Type": body instanceof Blob ? body.type : "application/json" } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
       signal: signal ?? AbortSignal.timeout(60000),
       cache: "no-store",
     });
@@ -240,7 +240,7 @@ export function client(token = "", expire = () => {}) {
       const result = schema.safeParse(
         method === "GET"
           ? await read(path, signal)
-          : await (await request(path, method, body)).json(),
+          : await (await request(path, method, body, signal)).json(),
       );
       if (!result.success)
         throw new Error(
