@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import {savePreferences} from "../preferences.js";
 import bcrypt from "bcrypt";
 import { z } from "zod";
 import { ALLOWED_DIETS } from "@twiggy/shared";
@@ -126,34 +127,20 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     try { await request.jwtVerify(); } catch { return reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "A valid bearer token is required" } }); }
     const subject = (request.user as { sub?: string }).sub;
     if (!subject) return reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Token is missing a subject" } });
-    const current = await prisma.user.findUnique({ where: { id: subject } });
-    if (!current) return reply.status(401).send({ error: { code: "UNKNOWN_USER", message: "Authenticated user no longer exists" } });
-
     const parsed = profilePatchSchema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "Invalid profile input", issues: parsed.error.issues } });
-    let city = current.city;
-    let allergens = current.allergens;
+    let city, allergens;
     try {
-      if (parsed.data.city) city = normalizeCity(parsed.data.city);
+      if (parsed.data.city!==undefined) city = normalizeCity(parsed.data.city);
       if (parsed.data.allergens) allergens = normalizeAllergens(parsed.data.allergens);
     } catch (error) {
       return reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: error instanceof Error ? error.message : "Invalid profile" } });
     }
-    const data = {
-      name: parsed.data.name,
-      city: parsed.data.city === undefined ? undefined : city,
-      address: parsed.data.address,
-      latitude: parsed.data.latitude,
-      longitude: parsed.data.longitude,
-      diet: parsed.data.diet,
-      allergens: parsed.data.allergens === undefined ? undefined : allergens,
-      defaultBudgetPaise: parsed.data.budget === undefined ? undefined : parsed.data.budget * 100
-    };
-    const hasProfileChange = Object.entries(parsed.data).some(([, value]) => value !== undefined);
-    const user = await prisma.user.update({
-      where: { id: subject },
-      data: { ...data, ...(hasProfileChange ? { profileVersion: { increment: 1 } } : {}) }
-    });
+    const {name,address,latitude,longitude,diet,budget}=parsed.data;
+    const user=await savePreferences(subject,undefined,{
+      city,allergens,
+      diet,budget
+    },{name,address,latitude,longitude});
     return reply.send({ user: safeProfile(user) });
   });
 }

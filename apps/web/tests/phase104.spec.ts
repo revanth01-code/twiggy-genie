@@ -151,3 +151,17 @@ test("chat restores a single owner stream after reload and ends on cancellation"
   await expect(progress.getByRole("listitem")).toHaveCount(4);
   expect(streams).toBe(2);
 });
+
+test("device theme follows live changes on home and integrations", async ({ page }) => {
+  for (const path of ["/", "/integrations/"]) {
+    await page.goto(path);
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveCSS(
+        "background-color",
+        colorScheme === "dark" ? "rgb(24, 21, 18)" : "rgb(255, 250, 241)",
+      );
+      await expect(page.locator("h1").first()).toBeVisible();
+    }
+  }
+});

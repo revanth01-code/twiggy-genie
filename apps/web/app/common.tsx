@@ -132,6 +132,7 @@ export function Preferences({ user }: { user?: User }) {
                 type="checkbox"
                 name="allergens"
                 value={a}
+                disabled={user?.allergens.includes(a)}
                 defaultChecked={user?.allergens.includes(a)}
               />
               {a.replace("_", " ")}

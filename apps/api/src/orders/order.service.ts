@@ -56,16 +56,15 @@ async function buildSnapshot(user: SafetyUser) {
   if (!cart || cart.items.length === 0 || !cart.restaurant) {
     throw new CommerceError("CART_EMPTY", "Cannot preview or place an empty cart", 409);
   }
-  if (cart.profileVersion !== user.profileVersion) {
-    throw new CommerceError("PROFILE_CHANGED", "Cart was created with an older profile", 409);
-  }
+  // Revalidate every line against the current profile. Placement still requires
+  // the exact profile and cart revisions recorded on this new preview.
   if (cart.restaurant.city !== user.city) {
     throw new CommerceError("CITY_MISMATCH", "Cart restaurant is outside the user's city", 409);
   }
   if (!cart.restaurant.isOpen) {
     throw new CommerceError("RESTAURANT_CLOSED", "Cart restaurant is closed", 409);
   }
-  const constraints = constraintsFromCart(cart);
+  const constraints = constraintsFromCart(cart,user);
   const location = deliveryLocation(user);
   let totalPaise = 0;
   let maxPrep = 0;
@@ -322,7 +321,7 @@ export async function placeOrder(user: SafetyUser, body: unknown) {
       defaultBudgetPaise: dbUser.defaultBudgetPaise,
       profileVersion: dbUser.profileVersion
     };
-    const constraints = constraintsFromCart(cart);
+    const constraints = constraintsFromCart(cart,effectiveUser);
     const location = deliveryLocation(effectiveUser);
     let totalPaise = 0;
     let maxPrep = 0;

@@ -1,3 +1,4 @@
+import { preferencePatch, preferences } from "../preferences.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { cartOutput } from "../mcp/contracts.js";
@@ -29,6 +30,8 @@ const action = z.object({
     "update_cart",
     "set_order_constraints",
     "cancel_order",
+    "update_my_preferences",
+    "reset_my_preferences",
   ]),
   args: z.record(z.unknown()),
   summary: z.string(),
@@ -97,6 +100,14 @@ export async function propose(
     limits,
     repeat,
   };
+  if(name==="update_my_preferences" || name==="reset_my_preferences"){
+    const summary=name==="reset_my_preferences" ?
+      "Reset saved spice, cuisines and dislikes only. Keep allergies, diet, city and budget." :
+      "Save preferences\n"+Object.entries(preferencePatch.parse(args)).map(([key,value])=>
+        (key==="allergens"?"Add allergies":key.replaceAll("_"," "))+" · "+
+        (key==="budget"?"₹":"")+(Array.isArray(value)?value.join(", ")||"none":value??"none")).join("\n");
+    return action.parse({...base,version:profileVersion,summary});
+  }
   if (name === "cancel_order") {
     const order = orderSchema.parse(
       (await call("track_order", { order_id: args.order_id })).order,
@@ -307,6 +318,15 @@ export async function approveChange(
     p.expiresAt <= Date.now()
   )
     throw new ActionError("The cart or order changed. Review it again.");
+  if(p.name==="update_my_preferences" || p.name==="reset_my_preferences"){
+    const result=await call(p.name,{...args,expected_version:profileVersion,...(p.name==="reset_my_preferences" && {confirmed:true})});
+    const saved=preferences.parse(result.preferences);
+    const review=await call("view_cart",{}).catch(()=>null);
+    const current=cart.safeParse(review?.cart);
+    return "Preferences saved · "+saved.city+" · "+saved.diet+" · ₹"+saved.budget+
+      (saved.allergens.length?"\nAllergies · "+saved.allergens.join(", "):"")+
+      (!current.success?"\nRefresh the cart to review eligibility.":current.data.eligibilityIssues.length?"\nReview cart · "+current.data.eligibilityIssues.join(" · "):"");
+  }
   if (p.name === "cancel_order") {
     const order = orderSchema.parse((await call(p.name, args)).order);
     return (

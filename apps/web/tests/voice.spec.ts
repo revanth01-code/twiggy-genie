@@ -81,13 +81,14 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
       if (request.method() === "GET")
         return route.fulfill({
           headers,
-          json: { providers: ["sarvam", "groq"] },
+          json: { providers: configured?["sarvam", "groq"]:[] },
         });
       expect(request.headers()["content-type"]).toBe("audio/wav");
       const data = request.postDataBuffer()!;
       expect(data.toString("ascii", 0, 4)).toBe("RIFF");
       expect(data.readUInt32LE(40)).toBe(data.length - 44);
       uploads.push(data);
+      if(failSpeech)return route.fulfill({status:502,headers,json:{}});
       const provider = new URL(request.url()).searchParams.get("provider");
       return route.fulfill({
         headers,
@@ -159,11 +160,15 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
             : { items: [], total: 0 };
     return route.fulfill({ headers, json });
   });
+  let configured = true, failSpeech=false;
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/#chat/" + id);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const box = page.getByLabel("Message Genie");
+  const provider=page.getByLabel("Speech provider");
+  await expect(provider).toHaveValue("sarvam");
+  await provider.selectOption("browser");
   await button("Dictate").click();
   await expect(page.getByText(/Microphone permission denied/)).toBeVisible();
   await page.getByLabel("Dictation language").selectOption("te-IN");
@@ -212,6 +217,19 @@ test("voice draft, interruption, approval boundary and authenticated reorder", a
   });
   expect(requests[0]).not.toHaveProperty("previewVersion");
   expect(requests[0]).not.toHaveProperty("actionId");
+  failSpeech=true;
+  await provider.selectOption("sarvam");
+  await button("Dictate").click();
+  await expect(page.getByLabel("Microphone level")).toBeVisible();
+  await page.waitForTimeout(600);
+  await button("Listening · Stop").click();
+  await expect(provider).toHaveValue("browser");
+  await expect(page.getByText(/Sarvam did not return/)).toBeVisible();
+  expect(uploads).toHaveLength(3);
+  configured=false;
+  await page.reload();
+  await expect(provider).toHaveValue("browser");
+  await expect(page.getByText(/Sarvam unavailable/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

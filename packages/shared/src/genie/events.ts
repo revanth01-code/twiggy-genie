@@ -19,7 +19,7 @@ export type Recommendations=z.infer<typeof recommendationsSchema>;
 export const publicActionSchema = z.object({
   actionId: z.string().uuid(),
   expiresAt: z.number(),
-  name: z.enum(["add_to_cart","update_cart","set_order_constraints","cancel_order"]).optional(),
+  name: z.enum(["add_to_cart","update_cart","set_order_constraints","cancel_order","update_my_preferences","reset_my_preferences"]).optional(),
   args: z.object({
     dish_id: selectionSchema.shape.dishId.optional(),
     old_dish_id: selectionSchema.shape.dishId.optional(),

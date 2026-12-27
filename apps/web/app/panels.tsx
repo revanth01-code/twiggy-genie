@@ -72,8 +72,8 @@ export function Settings({
         <p>{user.email}</p>
         <Preferences user={user} />
         <small>
-          Changing preferences invalidates previews. You may need to clear an
-          existing cart.
+          Changes require a fresh checkout preview. Eligible items stay in your cart.
+          Saved allergies cannot be removed and diets can only become stricter.
         </small>
         {err && <p role="alert">{err}</p>}
         <button className="btn primary" disabled={busy}>

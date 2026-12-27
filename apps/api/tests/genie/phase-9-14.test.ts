@@ -1182,3 +1182,35 @@ it("bounds unit prices by party size without turning the unit ceiling into a car
   expect(args).not.toHaveProperty("portions");
   expect(d.activeLimits.max_total).toBe(750);
 });
+it.each([
+  ["I'm vegetarian now", {diet:"veg"}],
+  ["मुझे दूध से एलर्जी है, इसे याद रखो", {allergens:["dairy"]}],
+  ["Mera budget ab se 450 rakho", {budget:450}],
+  ["నాకు తక్కువ కారం ఇష్టం, గుర్తుంచుకో", {preferred_spice_level:1}],
+  ["నా city Hyderabad అని save చెయ్యి", {city:"Hyderabad"}],
+] as const)("requires a fresh explicit profile approval for %s",async(message,patch)=>{
+  tool("update_my_preferences",patch);
+  const proposed=await turn(undefined,undefined,message);
+  const id=z.string().uuid().parse(proposed.event("action_proposed")?.actionId);
+  expect(state.call).not.toHaveBeenCalled();
+  state.call.mockResolvedValueOnce(success({preferences:{city:user.city,diet:user.diet,allergens:[],budget:800,preferred_spice_level:null,preferred_cuisines:[],disliked_ingredients:[],version:3,...patch}}));
+  expect((await turn(id)).content).toContain("Preferences saved");
+  expect(state.call).toHaveBeenCalledWith("update_my_preferences",{...patch,expected_version:user.profileVersion});
+  expect((await turn(id)).event("error")?.code).toBe("ACTION_REJECTED");
+  expect(state.call.mock.calls.filter(c=>c[0]==="update_my_preferences")).toHaveLength(1);
+});
+it("does not propose a weaker diet",async()=>{
+  tool("update_my_preferences",{diet:"nonveg"});
+  const result=await turn();
+  expect(result.event("action_proposed")).toBeUndefined();
+  expect(state.call).not.toHaveBeenCalled();
+});
+it("a superseded preference approval cannot reset stored tastes",async()=>{
+  tool("reset_my_preferences",{});
+  const proposal=await turn();
+  const id=z.string().parse(proposal.event("action_proposed")?.actionId);
+  step([{text:"Hello!"}]);
+  await turn(undefined,undefined,"Hi");
+  expect((await turn(id)).event("error")?.code).toBe("ACTION_REJECTED");
+  expect(state.call).not.toHaveBeenCalled();
+});

@@ -15,7 +15,7 @@ export interface SpeechProvider {
  start(language:Language, events:{
    pending():void;
    final(value:Transcript):void;
-   failed(reason:string):void;
+   failed(reason:string, providerFailure?:boolean):void;
  }):Session;
 }
 

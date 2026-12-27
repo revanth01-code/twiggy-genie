@@ -24,6 +24,8 @@ export const MUTATING_TOOLS = new Set([
   "cancel_order",
   "preview_order",
   "reorder_items",
+  "update_my_preferences",
+  "reset_my_preferences",
 ]);
 
 export type NeutralToolCall = {

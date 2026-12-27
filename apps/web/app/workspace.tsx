@@ -31,6 +31,7 @@ import {
   explain,
   failure,
   money,
+  me,
   order,
   page,
   previewSchema,
@@ -49,6 +50,9 @@ const tools: Record<string, string> = {
   get_menu: "Checking available dishes",
   add_to_cart: "Adding your dish",
   update_cart: "Updating your cart",
+  get_my_preferences: "Reading saved preferences",
+  update_my_preferences: "Saving preferences",
+  reset_my_preferences: "Resetting taste preferences",
   view_cart: "Reviewing your cart",
   preview_order: "Preparing your preview",
   place_order: "Submitting approval",
@@ -440,6 +444,8 @@ export default function Workspace({
   const streamError = useRef<string>("");
   const alive = useRef(true),
     expire = useRef(logout);
+  const syncProfile=useRef(save);
+  useEffect(()=>{syncProfile.current=save},[save]);
   const api = useMemo(
     () =>
       client(token, () => {
@@ -514,8 +520,9 @@ export default function Workspace({
           )
         : undefined,
       needed.has("orders") ? api.get("orders?limit=1", page(order)) : undefined,
+      needed.has("profile") ? api.get("auth/me",me) : undefined,
     ])
-      .then(([data, c, t]) => {
+      .then(([data, c, t, , profile]) => {
         if (!valid || guard.current) return;
         for (const key of needed) dirty.current.delete(key);
         if (data) {
@@ -523,6 +530,7 @@ export default function Workspace({
           list(data.items);
           count(data.total);
         }
+        if(profile) syncProfile.current(profile.user);
         if (c) showCart(c);
         if (t) {
           loaded.current.thread = t.id;
@@ -687,6 +695,11 @@ export default function Workspace({
           )
             throw new Error("Conversation changed.");
           if (event.event === "error") streamError.current = event.data.code;
+          if (event.event === "tool_result" && event.data.success &&
+              ["update_my_preferences","reset_my_preferences","get_my_preferences","preview_order"].includes(event.data.toolName)){
+            dirty.current.add("profile");
+            dirty.current.add("cart");
+          }
           if (event.event === "order_placed") dirty.current.add("cart");
           if (event.event === "cart_updated")
             showCart(cartSchema.parse(event.data.cart));
@@ -1029,7 +1042,7 @@ export default function Workspace({
                 )}
               </form>
               <small>
-                Simulated orders only · Check listed allergens before confirming
+                Simulated orders only · Check listed allergens before confirming · Saving preferences requires Approve change
               </small>
             </div>
           </>

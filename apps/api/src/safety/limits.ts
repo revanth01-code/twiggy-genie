@@ -27,10 +27,13 @@ export function constraintsFromCart(cart: {
   maxEtaMinutes: number | null;
   minSpiceLevel: number | null;
   maxSpiceLevel: number | null;
-}): CartConstraints {
+}, user: Pick<SafetyUser,"diet">): CartConstraints {
+  // A persisted cart diet predates the current request. A stricter saved
+  // profile must supersede it, while a stricter cart limit still applies.
+  const diet = cart.requestedDiet && intersect({diet:cart.requestedDiet},{diet:user.diet}).diet;
   return {
     excludedAllergens: cart.excludedAllergens,
-    ...(cart.requestedDiet ? { diet: cart.requestedDiet } : {}),
+    ...(diet ? {diet} : {}),
     ...(cart.maxBudgetPaise !== null
       ? { maxBudgetPaise: cart.maxBudgetPaise }
       : {}),
@@ -136,7 +139,7 @@ export async function catalogueLimits(
   const cart = active
     ? null
     : await prisma.cart.findUnique({ where: { userId: user.id } });
-  const limits = tighten(active ?? (cart ? constraintsFromCart(cart) : {}), {
+  const limits = tighten(active ?? (cart ? constraintsFromCart(cart,user) : {}), {
     diet: filters.diet,
     excluded_allergens: filters.excluded_allergens
       ? filters.excluded_allergens.split(",")

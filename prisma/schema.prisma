@@ -59,6 +59,9 @@ model User {
   diet             Diet
   allergens        String[]
   defaultBudgetPaise Int
+  preferredSpiceLevel Int?
+  preferredCuisines String[] @default([])
+  dislikedIngredients String[] @default([])
   isSandbox        Boolean  @default(false)
   profileVersion   Int      @default(1)
   createdAt        DateTime @default(now())

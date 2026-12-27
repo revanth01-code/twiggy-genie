@@ -10,7 +10,7 @@ import {
   validateQuantity
 } from "../safety/safety.service.js";
 import type { SafetyUser, CartConstraints } from "../safety/safety.service.js";
-import type { VegType } from "../generated/prisma/client.js";
+import type { Prisma, VegType } from "../generated/prisma/client.js";
 
 import { constraintsSchema, constraintsFromCart, tighten } from "../safety/limits.js";
 
@@ -52,10 +52,7 @@ export async function getCart(user: SafetyUser) {
   if (!cart) {
     return emptyCartResponse(user);
   }
-  if (cart.profileVersion !== user.profileVersion) {
-    return cartResponse(user, cart, true);
-  }
-  return cartResponse(user, cart, false);
+  return cartResponse(user, cart);
 }
 
 function emptyCartResponse(user: SafetyUser) {
@@ -100,10 +97,9 @@ function cartResponse(
     maxEtaMinutes: number | null;
     minSpiceLevel: number | null;
     maxSpiceLevel: number | null;
-  },
-  profileChanged: boolean
+  }
 ) {
-  const constraints = constraintsFromCart(cart);
+  const constraints = constraintsFromCart(cart,user);
   const location = locationForUser(user);
   const totalPaise = cart.items.reduce(
     (total, item) => total + item.quantity * item.dish.pricePaise,
@@ -123,17 +119,22 @@ function cartResponse(
       )
     : null;
   const issues: string[] = [];
-  if (profileChanged) issues.push("CART_PROFILE_CHANGED");
+  if(cart.restaurant && cart.restaurant.city!==user.city) issues.push("CITY_MISMATCH");
+  if(cart.restaurant && !cart.restaurant.isOpen) issues.push("RESTAURANT_CLOSED");
+  if(totalPaise>effectiveBudget(user,constraints)) issues.push("BUDGET_EXCEEDED");
+  if(eta!==null && constraints.maxEtaMinutes!==undefined && eta>constraints.maxEtaMinutes) issues.push("ETA_EXCEEDED");
   for (const item of cart.items) {
     try {
       validateDiet(user, item.dish, constraints);
     } catch (error) {
-      if (error instanceof CommerceError) issues.push(error.code);
+      if (!(error instanceof CommerceError)) throw error;
+      issues.push(error.code, item.dish.name + " · " + error.message);
     }
     try {
       validateAllergens(user, item.dish, constraints);
     } catch (error) {
-      if (error instanceof CommerceError) issues.push(error.code);
+      if (!(error instanceof CommerceError)) throw error;
+      issues.push(error.code, item.dish.name + " · " + error.message);
     }
   }
   return {
@@ -157,7 +158,7 @@ function cartResponse(
     effectiveBudgetPaise: effectiveBudget(user, constraints),
     constraints: {
       excludedAllergens: cart.excludedAllergens,
-      requestedDiet: cart.requestedDiet,
+      requestedDiet: constraints.diet ?? null,
       maxBudgetPaise: cart.maxBudgetPaise,
       maxEtaMinutes: cart.maxEtaMinutes,
       minSpiceLevel: cart.minSpiceLevel,
@@ -177,6 +178,22 @@ function validateSpice(level: number, constraints: CartConstraints) {
   }
 }
 
+async function checkProfile(tx:Prisma.TransactionClient, user:SafetyUser) {
+  const owner = await tx.user.findUnique({where:{id:user.id},select:{profileVersion:true}});
+  if (owner?.profileVersion !== user.profileVersion)
+    throw new CommerceError("PROFILE_CHANGED","Reload current preferences before editing",409);
+}
+
+function checkContents(user:SafetyUser, cart:Parameters<typeof cartResponse>[1], constraints:CartConstraints) {
+  if(cart.restaurant?.city!==user.city) throw new CommerceError("CITY_MISMATCH","Cart is outside the current delivery city",409);
+  if(!cart.restaurant.isOpen) throw new CommerceError("RESTAURANT_CLOSED","Restaurant is closed",409);
+  for(const item of cart.items){
+    validateDiet(user,item.dish,constraints);
+    validateAllergens(user,item.dish,constraints);
+    validateSpice(item.dish.spiceLevel,constraints);
+  }
+}
+
 function checkVersion(cart: { version: number } | null, expected?: number) {
   if (expected !== undefined && (cart?.version ?? 0) !== expected)
     throw new CommerceError("CART_CHANGED", "Cart changed since approval was requested", 409);
@@ -185,6 +202,7 @@ function checkVersion(cart: { version: number } | null, expected?: number) {
 export async function addCartItem(user: SafetyUser, dishId: string, quantity: number, expectedVersion?: number) {
   validateQuantity(quantity);
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const dish = await tx.dish.findUnique({
       where: { id: dishId },
       include: { restaurant: true }
@@ -204,12 +222,9 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
     if (current?.restaurantId && current.restaurantId !== dish.restaurantId) {
       throw new CommerceError("CART_RESTAURANT_MISMATCH", "Cart belongs to another restaurant", 409);
     }
-    const constraints = current ? constraintsFromCart(current) : {};
+    const constraints = current ? constraintsFromCart(current,user) : {};
     validateDiet(user, dish, constraints);
     validateAllergens(user, dish, constraints);
-    if (current && current.profileVersion !== user.profileVersion) {
-      throw new CommerceError("CART_PROFILE_CHANGED", "Profile changed after cart creation", 409);
-    }
     validateSpice(dish.spiceLevel, constraints);
 
     const cart = current ?? await tx.cart.create({
@@ -225,10 +240,11 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
     });
     const authoritative = await tx.cart.update({
       where: { id: cart.id },
-      data: {restaurantId:dish.restaurantId,version:{increment:1}},
+      data: {restaurantId:dish.restaurantId,profileVersion:user.profileVersion,version:{increment:1}},
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
-    const response = cartResponse(user, authoritative, false);
+    checkContents(user,authoritative,constraints);
+    const response = cartResponse(user, authoritative);
     const budget = effectiveBudget(user, constraints);
     if (response.totalPaise > budget) {
       throw new CommerceError("BUDGET_EXCEEDED", "Prospective cart total exceeds the effective budget", 409, {
@@ -248,6 +264,7 @@ export async function addCartItem(user: SafetyUser, dishId: string, quantity: nu
 export async function updateCartItem(user: SafetyUser, dishId: string, quantity: number, expectedVersion?: number) {
   validateQuantity(quantity);
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { restaurant: true, items: { include: { dish: { include: { restaurant: true } } } } }
@@ -256,10 +273,7 @@ export async function updateCartItem(user: SafetyUser, dishId: string, quantity:
     if (!cart) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
     const item = cart.items.find((entry) => entry.dishId === dishId);
     if (!item) throw new CommerceError("CART_ITEM_NOT_FOUND", "Cart item not found", 404, { dishId });
-    if (cart.profileVersion !== user.profileVersion) {
-      throw new CommerceError("CART_PROFILE_CHANGED", "Profile changed after cart creation", 409);
-    }
-    const constraints = constraintsFromCart(cart);
+    const constraints = constraintsFromCart(cart,user);
     await tx.cartItem.update({
       where: { cartId_dishId: { cartId: cart.id, dishId } },
       data: { quantity }
@@ -269,11 +283,9 @@ export async function updateCartItem(user: SafetyUser, dishId: string, quantity:
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
     if (!authoritative) throw new CommerceError("VALIDATION_ERROR", "Cart missing during update", 500);
-    const response = cartResponse(user, authoritative, false);
-    for (const currentItem of authoritative.items) {
-      validateDiet(user, currentItem.dish, constraints);
-      validateAllergens(user, currentItem.dish, constraints);
-    }
+    checkContents(user,authoritative,constraints);
+    const response = cartResponse(user, authoritative);
+
     if (response.totalPaise > effectiveBudget(user, constraints)) {
       throw new CommerceError("BUDGET_EXCEEDED", "Prospective cart total exceeds the effective budget", 409, {
         requestedTotalPaise: response.totalPaise,
@@ -287,7 +299,7 @@ export async function updateCartItem(user: SafetyUser, dishId: string, quantity:
     }
     await tx.cart.update({
       where: { id: cart.id },
-      data: { version: { increment: 1 } }
+      data: { profileVersion:user.profileVersion,version: { increment: 1 } }
     });
     return { ...response, version: authoritative.version + 1 };
   }, { isolationLevel: "Serializable", timeout: 10000 }));
@@ -295,6 +307,7 @@ export async function updateCartItem(user: SafetyUser, dishId: string, quantity:
 
 export async function removeCartItem(user: SafetyUser, dishId: string, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { items: true }
@@ -311,6 +324,7 @@ export async function removeCartItem(user: SafetyUser, dishId: string, expectedV
       where: { id: cart.id },
       data: {
         ...(remaining === 0 ? { restaurantId: null } : {}),
+        profileVersion:user.profileVersion,
         version: { increment: 1 }
       }
     });
@@ -319,12 +333,13 @@ export async function removeCartItem(user: SafetyUser, dishId: string, expectedV
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
     if (!authoritative) throw new CommerceError("VALIDATION_ERROR", "Cart missing after removal", 500);
-    return cartResponse(user, authoritative, false);
+    return cartResponse(user, authoritative);
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }
 
 export async function clearCart(user: SafetyUser, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const cart = await tx.cart.findUnique({ where: { userId: user.id } });
     checkVersion(cart, expectedVersion);
     if (cart) {
@@ -343,7 +358,7 @@ export async function clearCart(user: SafetyUser, expectedVersion?: number) {
           version: { increment: 1 }
         }
       });
-      return cartResponse(user,{...cleared,restaurant:null,items:[]},false);
+      return cartResponse(user,{...cleared,restaurant:null,items:[]});
     }
     return emptyCartResponse(user);
   }, { isolationLevel: "Serializable", timeout: 10000 }));
@@ -355,6 +370,7 @@ export async function swapCartItem(
   newDishId: string,
   quantity?: number, expectedVersion?: number) {
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const cart = await tx.cart.findUnique({
       where: { userId: user.id },
       include: { items: true }
@@ -377,7 +393,7 @@ export async function swapCartItem(
     }
     const targetQuantity = quantity ?? oldItem.quantity;
     validateQuantity(targetQuantity);
-    const constraints = constraintsFromCart(cart);
+    const constraints = constraintsFromCart(cart,user);
     validateDiet(user, replacement, constraints);
     validateAllergens(user, replacement, constraints);
     validateSpice(replacement.spiceLevel, constraints);
@@ -395,7 +411,8 @@ export async function swapCartItem(
       include: { restaurant: true, items: { include: { dish: true }, orderBy: [{ dishId: "asc" }] } }
     });
     if (!authoritative) throw new CommerceError("VALIDATION_ERROR", "Cart missing during swap", 500);
-    const response = cartResponse(user, authoritative, cart.profileVersion !== user.profileVersion);
+    checkContents(user,authoritative,constraints);
+    const response = cartResponse(user, authoritative);
     if (response.totalPaise > effectiveBudget(user, constraints)) {
       throw new CommerceError("BUDGET_EXCEEDED", "Swapped cart exceeds the effective budget", 409);
     }
@@ -406,7 +423,7 @@ export async function swapCartItem(
     }
     await tx.cart.update({
       where: { id: cart.id },
-      data: { restaurantId: replacement.restaurantId, version: { increment: 1 } }
+      data: { restaurantId: replacement.restaurantId, profileVersion:user.profileVersion, version: { increment: 1 } }
     });
     return { ...response, version: authoritative.version + 1 };
   }, { isolationLevel: "Serializable", timeout: 10000 }));
@@ -423,12 +440,13 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown, expecte
     throw error;
   }
   return serialize(() => prisma.$transaction(async (tx) => {
+    await checkProfile(tx,user);
     const cart = await tx.cart.findUnique({
       where: {userId:user.id},
       include:{restaurant:true, items:{include:{dish:true},orderBy:{dishId:"asc"}}}
     });
     checkVersion(cart, expectedVersion);
-    const nextConstraints = tighten(cart ? constraintsFromCart(cart) : {}, parsed);
+    const nextConstraints = tighten(cart ? constraintsFromCart(cart,user) : {}, parsed);
     effectiveDiet(user,nextConstraints);
     const data = {
       excludedAllergens: nextConstraints.excludedAllergens ?? [],
@@ -441,7 +459,7 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown, expecte
     };
     if(!cart) {
       const created=await tx.cart.create({data:{...data,userId:user.id}});
-      return cartResponse(user,{...created,restaurant:null,items:[]},false);
+      return cartResponse(user,{...created,restaurant:null,items:[]});
     }
     for (const item of cart.items) {
       try {
@@ -461,7 +479,7 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown, expecte
       }
     }
     if (cart.items.length > 0) {
-      const response = cartResponse(user, cart, false);
+      const response = cartResponse(user, cart);
       if (nextConstraints.maxBudgetPaise !== undefined &&
           response.totalPaise > effectiveBudget(user, nextConstraints)) {
         throw new CommerceError(
@@ -482,6 +500,6 @@ export async function setCartConstraints(user: SafetyUser, raw: unknown, expecte
       }
     }
     const updated=await tx.cart.update({where:{id:cart.id},data:{...data,version:{increment:1}}});
-    return cartResponse(user,{...cart,...updated},false);
+    return cartResponse(user,{...cart,...updated});
   }, { isolationLevel: "Serializable", timeout: 10000 }));
 }

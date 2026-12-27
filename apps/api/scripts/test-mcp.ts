@@ -282,7 +282,10 @@ async function main(): Promise<void> {
           "track_order",
           "cancel_order",
           "update_cart",
-          "set_order_constraints"
+          "set_order_constraints",
+          "get_my_preferences",
+          "update_my_preferences",
+          "reset_my_preferences"
         ];
         for (const name of requiredTools) {
           if (!tools.tools.some((tool) => tool.name === name)) {

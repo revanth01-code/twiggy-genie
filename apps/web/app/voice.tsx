@@ -65,7 +65,8 @@ export function Voice({
 }) {
   const browser = useBrowser() ? browserSpeech(window) : undefined;
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [choice, choose] = useState("browser");
+  const [choice, choose] = useState("sarvam");
+  const [checked, setChecked] = useState(false);
   const [level, setLevel] = useState(0);
   const [rows, compare] = useState<Reading[]>([]);
   useEffect(() => {
@@ -74,15 +75,18 @@ export function Voice({
       !window.AudioContext ||
       !window.OfflineAudioContext ||
       !navigator.mediaDevices
-    )
+    ) {
+      setChecked(true);
       return;
+    }
     const abort = new AbortController();
     void api
       .get("speech", capabilities, "GET", undefined, abort.signal)
       .then(({ providers }) => {
         if (!abort.signal.aborted) setVendors(providers);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(()=>{if(!abort.signal.aborted)setChecked(true)});
     return () => abort.abort();
   }, [api]);
   const session = useRef<Session | null>(null);
@@ -97,7 +101,8 @@ export function Voice({
   useEffect(() => {
     if (disabled) silence();
   }, [disabled]);
-  const selected = !browser && choice === "browser" ? vendors[0] : choice;
+  const missingSarvam=checked && !vendors.includes("sarvam");
+  const selected=choice==="sarvam" && missingSarvam ? (browser?"browser":vendors[0]) : choice;
   const targets = vendors.filter(
     (p) => selected === "compare" || selected === p,
   );
@@ -105,7 +110,7 @@ export function Voice({
     ? recorder(api, targets, setLevel, compare, () => setPhase("listening"))
     : browser;
   function start() {
-    if (!provider || disabled || session.current) return;
+    if (!checked || !provider || disabled || session.current) return;
     silence();
     const finish = () => {
       if (release !== cancel) return;
@@ -135,10 +140,13 @@ export function Voice({
           finish();
           onDraft(value);
         },
-        failed: (reason) => {
+        failed: (reason, providerFailure) => {
           if (release !== cancel) return;
           finish();
-          report(reason);
+          if(selected==="sarvam" && browser && providerFailure){
+            choose("browser");
+            report("Sarvam did not return a transcript. Browser selected for your next recording. Your browser vendor may process audio.");
+          }else report(reason);
         },
       });
       if (release === cancel) session.current = current;
@@ -154,7 +162,7 @@ export function Voice({
           <button
             type="button"
             className="micControl"
-            disabled={disabled || phase === "pending"}
+            disabled={disabled || !checked || phase === "pending"}
             aria-pressed={active}
             onPointerDown={(e) => {
               if (e.button !== 0 || active || !e.isPrimary) return;
@@ -198,7 +206,7 @@ export function Voice({
                     ? "Retry dictation"
                     : "Dictate"}
           </button>
-          {vendors.length > 0 && !active && (
+          {checked && !active && (
             <select
               aria-label="Speech provider"
               value={selected}
@@ -208,12 +216,9 @@ export function Voice({
                 report("");
               }}
             >
+              {vendors.includes("sarvam") && <option value="sarvam">Sarvam</option>}
               {browser && <option value="browser">Browser</option>}
-              {vendors.map((v) => (
-                <option key={v} value={v}>
-                  {v === "sarvam" ? "Sarvam" : "Groq Whisper"}
-                </option>
-              ))}
+              {vendors.includes("groq") && <option value="groq">Groq Whisper</option>}
               {vendors.length === 2 && (
                 <option value="compare">Compare both</option>
               )}
@@ -243,6 +248,7 @@ export function Voice({
               <option value="te-IN">తెలుగు</option>
             </select>
           )}
+          {missingSarvam && selected==="browser" && !active && <span>Sarvam unavailable for this account or device. Using Browser dictation.</span>}
           {targets.length > 0 && !active && (
             <span>
               Audio goes to {targets.join(" and ")} for transcription. Provider

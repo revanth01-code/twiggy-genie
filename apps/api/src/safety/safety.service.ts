@@ -12,6 +12,9 @@ export interface SafetyUser {
   allergens: string[];
   defaultBudgetPaise: number;
   profileVersion: number;
+  preferredSpiceLevel?: number | null;
+  preferredCuisines?: string[];
+  dislikedIngredients?: string[];
 }
 
 export interface CartConstraints {

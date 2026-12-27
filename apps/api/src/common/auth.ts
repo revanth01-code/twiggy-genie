@@ -26,6 +26,9 @@ export async function authenticatedUser(request: FastifyRequest): Promise<Safety
     diet: user.diet,
     allergens: user.allergens,
     defaultBudgetPaise: user.defaultBudgetPaise,
+    preferredSpiceLevel:user.preferredSpiceLevel,
+    preferredCuisines:user.preferredCuisines,
+    dislikedIngredients:user.dislikedIngredients,
     profileVersion: user.profileVersion
   };
 }

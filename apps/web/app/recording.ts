@@ -71,10 +71,10 @@ export function recorder(
         release();
         if (audio.state !== "closed") void audio.close().catch(() => {});
       }
-      function fail(message: string) {
+      function fail(message: string, providerFailure=false) {
         if (cancel.signal.aborted) return;
         dispose();
-        events.failed(message);
+        events.failed(message,providerFailure);
       }
       function stop() {
         if (stopping || cancel.signal.aborted) return;
@@ -85,7 +85,7 @@ export function recorder(
         media.stop();
         release();
         timeout = window.setTimeout(
-          () => fail("Transcription timed out. Try again or type."),
+          () => fail("Transcription timed out. Try again or type.",true),
           22000,
         );
       }
@@ -125,7 +125,7 @@ export function recorder(
           const best = rows.find((r) => r.text);
           if (!best?.text)
             return fail(
-              "No transcript available. Retry, switch provider or type.",
+              "No transcript available. Retry, switch provider or type.",true,
             );
           dispose();
           events.final({ language, text: best.text });

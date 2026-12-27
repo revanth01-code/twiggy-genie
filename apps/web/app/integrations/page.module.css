@@ -158,3 +158,12 @@
     margin-top: 38px;
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  .page { background: radial-gradient(ellipse at top right, #37241a, transparent 60%); }
+  .clients article { background: var(--surface); }
+  .content p { color: var(--muted); }
+  .content aside { background: #183c2a; }
+  .content aside p { color: var(--green); }
+  .snippet { background: #100e0c; color: var(--ink); }
+}

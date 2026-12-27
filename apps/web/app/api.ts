@@ -148,7 +148,7 @@ export const friendly: Record<string, string> = {
     "Your cart has items from another restaurant. Keep them or clear your cart before adding this dish.",
   CART_CONSTRAINT_CONFLICT: "This item conflicts with your cart preferences.",
   CART_PROFILE_CHANGED:
-    "Your preferences changed. Clear the cart to start again with these preferences.",
+    "Preferences changed. Review the cart for affected items.",
   CONCURRENT_TURN:
     "A message is already being processed. Refresh to check progress.",
   EMAIL_EXISTS: "An account already uses that email. Try logging in.",

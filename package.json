@@ -52,7 +52,11 @@
       "bcrypt",
       "esbuild",
       "prisma"
-    ]
+    ],
+    "overrides": {
+      "@prisma/config@7.10.1>effect": "3.22.6",
+      "prisma@7.10.1>mysql2": "3.27.0"
+    }
   },
   "dependencies": {
     "@neon/config": "^1.18.1",

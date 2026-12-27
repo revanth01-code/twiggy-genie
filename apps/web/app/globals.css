@@ -1336,3 +1336,42 @@ input[type="checkbox"] {
 .voice meter { width: 6rem; accent-color: #ad461e; }
 .speechComparison { width: 100%; max-height: 9rem; overflow: auto; overflow-wrap: anywhere; }
 .speechComparison p { padding: .55rem; border-radius: .6rem; background: #fff4eb; }
+
+/* Follow the device preference, including native controls and dialogs. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #fff4e6;
+    --muted: #c8bbae;
+    --cream: #181512;
+    --orange: #ff925a;
+    --dark: #ffae7d;
+    --line: #574739;
+    --green: #8ad7a7;
+    --surface: #28221e;
+    --tint: #442b20;
+  }
+  :focus-visible { outline-color: var(--green); }
+  .landing { background: radial-gradient(ellipse at top right, #37241a, transparent 60%); }
+  .feast:before { background: #58331f; }
+  .dark { color: var(--cream); }
+  .primary, .send { background: #b83c09; }
+  .sidebar, .main { background: var(--cream); }
+  .panel, .basket, .bubble, .prompts button, .compose form, .choice,
+  input:not([type="checkbox"]), select {
+    background: var(--surface);
+    border-color: var(--line);
+  }
+  .intro p, .top .city, .restrictions, .voice, .shortcuts, .prompts button > svg {
+    color: var(--muted);
+  }
+  .soft, .notice, .history .selected, .mine p, .review, .preview,
+  .icon:hover, .history > div:hover, .voice button:hover, .minor:hover,
+  .voice [aria-pressed="true"], .shortcuts button, .answer th,
+  .voice .micControl, .speechComparison p { background: var(--tint); }
+  .choice span, .voice button, .minor, .empty svg { color: var(--dark); }
+  .answer th, .answer td { border-color: var(--line); }
+  .checks label:has(:checked) { background: #183c2a; }
+  [role="alert"] { color: #ffa996; }
+  .voice meter { accent-color: var(--orange); }
+}
