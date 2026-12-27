@@ -91,8 +91,11 @@ export async function speechRoutes(app: FastifyInstance) {
       .map((s) => s.trim())
       .filter(Boolean),
   );
+  const allowAllAuthenticated =
+    process.env.VOICE_ALLOW_ALL_AUTHENTICATED === "true";
+
   const available = (id: string) =>
-    users.has(id)
+    allowAllAuthenticated || users.has(id)
       ? provider.options.filter((p) => enabled.has(p) && Boolean(keys[p]))
       : [];
   const recent: { id: string; hash: string; at: number; provider: Provider }[] =
