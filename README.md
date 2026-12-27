@@ -339,3 +339,26 @@ Check readiness and authenticated MCP after the API release, then verify the mat
 ## Supporting documentation
 
 [Architecture](ARCHITECTURE.md) · [Acceptance and walkthrough](docs/SUBMISSION.md) · [Evaluation details](docs/EVALUATION.md) · [Deployment](docs/DEPLOYMENT.md) · [Frontend and browser tests](docs/FRONTEND.md) · [Progress and evidence](docs/PROGRESS.md) · [Known issues](docs/ISSUES_AND_RESOLUTIONS.md)
+## AI Usage Log and Development Disclosure
+
+AI-assisted development tools were used throughout the development of Twiggy Genie.
+
+| AI tool | Purpose |
+|---|---|
+| OpenAI Codex | Assisted with application implementation, backend and frontend development, MCP integration, debugging, automated tests, security hardening and documentation. |
+| Claude | Assisted with technical review, implementation analysis, troubleshooting and external MCP interoperability testing. |
+| ChatGPT | Assisted with requirement analysis, architecture planning, implementation guidance, evaluation interpretation, deployment troubleshooting and release preparation. |
+| Google Gemini 3.5 Flash-Lite | Runtime conversational intelligence, multilingual request interpretation and native tool calling within Genie. |
+| Sarvam AI and Groq Whisper | Runtime speech transcription and comparative evaluation of multilingual voice recognition. |
+
+### Developer contribution
+
+My responsibilities included interpreting the competition requirements, defining the product scope, directing implementation, making architecture and feature decisions, manually testing customer workflows, investigating failures, comparing voice providers, configuring deployment environments and preparing the final submission.
+
+### Validation and engineering accountability
+
+AI-generated implementations were evaluated through TypeScript checks, linting, automated tests, browser testing, authenticated MCP acceptance tests, database verification and manual hosted application testing.
+
+Critical commerce operations are protected by deterministic server-side validation rather than relying solely on AI-generated decisions. Evaluation failures, provider limitations, security findings and incomplete verification are documented transparently.
+
+Supporting development history, engineering decisions and evaluation evidence are available in [PROGRESS.md](docs/PROGRESS.md), [ISSUES_AND_RESOLUTIONS.md](docs/ISSUES_AND_RESOLUTIONS.md), [EVALUATION.md](docs/EVALUATION.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
