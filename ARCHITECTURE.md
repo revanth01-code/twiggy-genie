@@ -54,6 +54,8 @@ History references are scoped to the signed-in customer. A fresh read must match
 
 On a direct reply to a preview or cart receipt, removal and clearing are available through cart controls. A refusal cannot generate those proposals. History and reorder are local Genie capabilities. The external MCP tool list is unchanged.
 
+The local discovery schema accepts a serving count. A menu read caps each unit by the smaller of the saved and requested total budgets divided by servings. The proposal carries total limits and commerce rechecks the live cart. Empty searches for recognized dish names no longer offer unrelated names as spelling corrections. For unfamiliar tool labels only close catalogue spellings qualify for the single refinement. These fields stay local to Genie.
+
 ## Voice-assisted chat
 
 A shared speech adapter owns a single finite recognition session. Interim, duplicate, cancelled, empty and oversized results cannot submit chat. The client preserves final text for editing, blocks dictated approval phrases and uses existing cart and preview controls. The standard authenticated SSE path processes reviewed messages, including history and reorder requests. Recognition and read-aloud playback interrupt one another. Navigation, hiding the page and unmounting stop active speech. No speech-specific commerce path exists.

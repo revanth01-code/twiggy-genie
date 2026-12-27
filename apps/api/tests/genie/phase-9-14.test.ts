@@ -1162,3 +1162,23 @@ it.each(["remove", "clear"])(
     expect(state.call).not.toHaveBeenCalled();
   },
 );
+it("does not offer unrelated eligible names for an unavailable known target", async () => {
+  const d = new Discovery(user.city);
+  const call = vi.fn().mockResolvedValue({
+    items: [], total: 0, emptyReason: "NO_LITERAL_MATCH",
+    refinementNames: ["Lemon Rice", "Fruit Custard"],
+  });
+  await d.search(call, "search_restaurants", {query:"Egg Fried Rice"});
+  expect(d.refinement(call).enabled?.()).toBe(false);
+  expect(d.canSelect("D0001")).toBe(false);
+});
+
+it("bounds unit prices by party size without turning the unit ceiling into a cart limit", async () => {
+  const d = new Discovery(user.city, {}, {}, 60000);
+  const call = vi.fn().mockResolvedValue({items:[], total:0});
+  await d.search(call, "search_restaurants", {portions:3, max_price:750});
+  const args = call.mock.calls[0]![1];
+  expect(args.max_price).toBe(200);
+  expect(args).not.toHaveProperty("portions");
+  expect(d.activeLimits.max_total).toBe(750);
+});

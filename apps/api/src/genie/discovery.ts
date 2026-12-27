@@ -8,7 +8,7 @@ import { z } from "zod";
 import { searchOutput, menuOutput } from "../mcp/contracts.js";
 import { constraintsSchema, intersect } from "../safety/limits.js";
 import type { ToolCall } from "./tool-registry.js";
-import { byRestaurant, dishes } from "./vocabulary.js";
+import { cuisines, dishes } from "./vocabulary.js";
 import { recommendation } from "./recommendations.js";
 import type { ToolSpec } from "./tool-loop.js";
 
@@ -38,6 +38,22 @@ export function verifiedNumbers(
   return !/(?:\b[DR]\d{3,}\b|₹|\b(?:INR|Rs\.?)\s*\d|\d\s*(?:rupees?|INR|mins?|minutes?)\b)/iu.test(
     remainder,
   );
+}
+
+// Compare canonical tool labels only, never parse customer utterances.
+function similarLabel(target: string, label: string) {
+  const name = label.split(" (")[0]!.toLowerCase();
+  const row = Array.from({length: name.length + 1}, (_, i) => i);
+  for (let i = 1; i <= target.length; i++) {
+    let previous = i - 1;
+    row[0] = i;
+    for (let j = 1; j <= name.length; j++) {
+      const above = row[j]!;
+      row[j] = Math.min(above + 1, row[j-1]! + 1, previous + Number(target[i-1] !== name[j-1]));
+      previous = above;
+    }
+  }
+  return row[name.length]! <= Math.floor(target.length / 4);
 }
 
 type Item = Recommendations["items"][number];
@@ -108,6 +124,7 @@ export class Discovery {
   private cartRead = false;
   private memoryRead = false;
   private selected?: string;
+  private portions = 1;
 
   canSelect(id: unknown) {
     return !this.seen.size || (typeof id === "string" && this.rows.has(id));
@@ -118,6 +135,7 @@ export class Discovery {
     private city: string,
     private defaults: z.infer<typeof constraintsSchema> = {},
     private prior: Recommendations["filters"] = {},
+    private budgetPaise = Infinity,
   ) {}
 
   get activeLimits() {
@@ -127,13 +145,6 @@ export class Discovery {
   configure(specs: ToolSpec[], selected?: string) {
     this.selected = selected;
     const { time, meal } = mealContext();
-    const cuisines = [
-      ...new Set(
-        [...byRestaurant.values()]
-          .filter((r) => r.city === this.city)
-          .map((r) => r.cuisine),
-      ),
-    ];
     for (const t of specs) {
       // The local Gemini schema uses catalogue values regardless of the chat script.
       const discoveryTool =
@@ -141,6 +152,7 @@ export class Discovery {
       if (discoveryTool && t.inputSchema instanceof z.ZodObject) {
         t.inputSchema = t.inputSchema.extend({
           excluded_allergens: z.array(z.enum(CANONICAL_ALLERGENS)),
+          portions: z.number().int().min(1).max(20).optional(),
         });
       }
       t.enabled = () => {
@@ -179,7 +191,7 @@ export class Discovery {
           " IST (" +
           meal +
           "). Use only as a soft suggestion for open-ended requests. Explicit choices take priority. Never infer opening hours." +
-          " Catalogue cuisine labels: " +
+          " Catalogue cuisine labels (availability varies by city): " +
           cuisines.join(", ") +
           ". Use canonical English catalogue terms in tools regardless of response language. Base dish labels (vocabulary only, availability requires search): " +
           dishes.join(", ") +
@@ -189,7 +201,7 @@ export class Discovery {
           "Inspect a verified branch by ID, optionally filter by dish or page. Prices INR, ETA minutes.";
       if (discoveryTool)
         t.description +=
-          " Report every allergen the customer excludes in excluded_allergens, even for a specific dish. Use [] only if none. Clarify uncertain ingredients before searching.";
+          " Set portions to requested units of one dish, including group sizes. max_price is the TOTAL INR limit, never divide it yourself. Report every allergen the customer excludes in excluded_allergens, even for a specific dish. Use [] only if none. Clarify uncertain ingredients before searching.";
       if (
         discoveryTool &&
         (Object.keys(this.defaults).length ||
@@ -265,7 +277,8 @@ export class Discovery {
     refining: boolean,
   ) {
     const menu = name === "get_menu";
-    const { scope: requestedScope, ...fields } = raw;
+    const { scope: requestedScope, portions, ...fields } = raw;
+    if (!this.seen.size && typeof portions === "number") this.portions = portions;
     const scope = this.selected ? "continue" : requestedScope;
     raw = fields;
     if (
@@ -361,7 +374,12 @@ export class Discovery {
       page: raw.page ?? 1,
       limit: Math.min(Number(raw.limit ?? (menu ? 6 : 3)), menu ? 8 : 5),
     };
-    if (max_total != null) args.max_price = max_total;
+    // Unit ceilings only belong to the live read. Preserve total constraints
+    // for the subsequent version-bound cart proposal.
+    if (this.portions > 1) {
+      const ceiling = Math.floor(Math.min(max_total ?? Infinity, this.budgetPaise / 100) / this.portions);
+      if (Number.isFinite(ceiling)) args.max_price = Math.max(1, ceiling);
+    } else if (max_total != null) args.max_price = max_total;
     if (typeof this.filters.min_rating === "number")
       args.min_rating = Math.max(
         this.filters.min_rating,
@@ -402,7 +420,7 @@ export class Discovery {
     );
     this.refinements = [];
     this.rows.clear();
-    this.filters = args;
+    this.filters = { ...args, max_price: max_total };
     const branches = data.restaurant
       ? [
           {
@@ -448,8 +466,14 @@ export class Discovery {
       args.match === "dish" &&
       data.emptyReason === "NO_LITERAL_MATCH"
     ) {
-      this.refinements =
-        searchOutput.refinementNames.parse(data.refinementNames) ?? [];
+      // A literal miss in an eligible subset is not a spelling mistake
+      // when the catalogue already recognizes the requested dish.
+      const target = String(args.query);
+      const known = dishes.some(d => d.toLowerCase().includes(target));
+      if (!known) {
+        const names = searchOutput.refinementNames.parse(data.refinementNames) ?? [];
+        this.refinements = names.filter(label => similarLabel(target, label));
+      }
     }
     return this.rows.size
       ? {

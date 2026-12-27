@@ -55,7 +55,7 @@ import { writeSse } from "./event-stream.js";
 import { selectTools } from "./intent.js";
 
 const SIMPLE_AGENT_SYSTEM_PROMPT =
-  "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. Ask for clarification when needed. " +
+  "You are Twiggy Genie, a helpful food-ordering assistant. Converse naturally with customers and use available tools when necessary. Ground restaurant, menu, price and order information in verified tool results. Respect customer preferences and constraints. When neither a food preference nor a meaningful constraint is given and context cannot resolve it, ask one short question before discovery. If a named item cannot be served, explain that and ask before substituting. " +
   "Understand mixed scripts, transliteration and imperfect spelling directly. Reply in the customer's requested language or mirror their latest conversational language, script and register, including Hindi, Hinglish, Telugu and Telugu-English. UI actions do not change language. " +
   "A language switch alone continues the task. Resolve references by displayed order. Retain quantities, diet, exclusions and limits unless explicitly corrected. Distinguish exclusions and negated changes from positive requests. Never treat chat as authorization or claim a proposed change happened. Direct checkout to the preview control. Declining a preview leaves the cart and existing orders unchanged. Use order_history then reorder_items to repeat a delivery. For cheaper or milder alternatives inspect current menu or search, present choices without adding.";
 
@@ -297,7 +297,7 @@ export async function runGenieTurn(input: GenieTurnInput): Promise<void> {
           !previous.items.some(i => i.id === input.selection?.dishId)))
         throw new ActionError("Selection expired.");
       const defaults = task.limits;
-      const discovery = new Discovery(user.city, defaults,previous?.filters);
+      const discovery = new Discovery(user.city, defaults,previous?.filters,user.defaultBudgetPaise);
       const verifiedPrices:number[]=[];
       const publish = (change:Awaited<ReturnType<typeof propose>>)=>{
         emit("action_proposed",change);

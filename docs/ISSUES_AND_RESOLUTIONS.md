@@ -15,3 +15,6 @@ Production audit reported zero critical and three high advisories. No major upgr
 - [mysql2 3.24.4](https://github.com/advisories/GHSA-f763-mv98-7rv9) is transitive. The application uses PostgreSQL and does not execute queries in MySQL NO_BACKSLASH_ESCAPES mode.
 
 Recheck with `pnpm audit --prod` on the frozen lockfile before future updates. Review compatible upstream Prisma updates and test together with generated client and migration tooling.
+
+- **Eligible catalogue misses.** A real dish can be absent from the eligible subset because of allergies, location or budget. Do not offer an unrelated refinement for a known label. Enforce group affordability before presenting options and recheck the cart before applying an edit.
+- **Intermittent SDK failures.** Five isolated runs and two concurrent read probes did not reproduce the high-value preview or minimum-spice swap failures. Preserve typed error codes and check cart versions before attributing these to timing, database conflicts or simulator activity.

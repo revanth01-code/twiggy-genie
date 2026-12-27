@@ -117,7 +117,9 @@ Fastify serves REST, authenticated chat SSE and the official MCP transport over 
 
 The local candidate adds reconnecting chat tracking, optional preferences from up to 30 delivered orders, Asia/Kolkata meal context and a public `/integrations/` guide. Current requests override inferred preferences. Safety rules always apply.
 
-**16/25 tasks passed (64%)**. The scorer detected **0 constraint violations**. Mean per task was **2.44 MCP calls** and **10.034 seconds** end to end. Estimated inference cost was **US$0.0321032 total**. The [25 live original tasks](docs/EVALUATION.md) on `a32fd6d` used 75 Gemini requests and produced three approved simulated orders. The earlier hosted MCP simulation passed 15/15 categories. It tested backend controls separately.
+**Local bonus branch** — The unchanged original suite improved from 17/25 to 19/25 (76%) with zero detected constraint violations. Average calls fell from 2.68 to 2.12, but latency increased from 9.942 to 11.250 seconds. Final estimated inference cost was US$0.037581 plus US$0.010316 reserved for missing usage. One incomplete HTTP 500 trace counts as a failure. See [evaluation details](docs/EVALUATION.md) for evidence and limitations.
+
+**Earlier submission release** — 16/25 tasks passed (64%). The scorer detected **0 constraint violations**. Mean per task was **2.44 MCP calls** and **10.034 seconds** end to end. Estimated inference cost was **US$0.0321032 total**. The [25 live original tasks](docs/EVALUATION.md) on `a32fd6d` used 75 Gemini requests and produced three approved simulated orders. The earlier hosted MCP simulation passed 15/15 categories. It tested backend controls separately.
 
 After setup, use a unique run name and an unused port for a paid reproduction. The runner starts its own API.
 

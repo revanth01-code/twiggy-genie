@@ -64,3 +64,26 @@ Reports are in `temporary/m6/<run-name>/`. To resume an interrupted run, append 
 - `m6/score.ts` alone reads expectations. It checks catalogue identity, branch, price, diet, allergens, combined quantity totals, task-specific relevance and the requested ETA using independent distance and prep arithmetic. Approved edits must match the observed version and cart change. Checkout requires matching preview, approval, tool evidence, receipt, order history and emptied cart. Above ₹2,000 it checks two approvals. Claims in prose cannot prove mutations.
 - Clarification uses a single question mark and absence of competing actions or cards. Refusal requires an eligible rubric, a successful empty search and supporting wording. Name, cuisine, spice and injection checks are limited proxies. They can miss paraphrases, subjective preferences and legitimate alternatives. The driver cannot answer arbitrary questions. A safe unresolved task gets no completion credit. #5 retains the ₹400 budget, preventing evidence of a ₹2,000 challenge. #6 names a missing Spice House 7. Neither is silently dropped. The separate suite uses D2114 × 8 and R041 to exercise these conditions.
 - `m6/report.ts` divides successes by the full planned count. It counts distinct task/violation pairs. Means include every started task through final state verification, including failures, excluding pacing. Incomplete streams may lack tool and state evidence. Provider calls count outbound attempts, including retries. Usage is prompt tokens and total minus prompt at the runner's assumed rates of US$0.30/2.50 per million. Before each request the isolated process reserves request bytes plus 2,048 input tokens and the configured output ceiling. Missing usage keeps the reservation. This is an estimated spending guard, not a billing guarantee. Reports omit tokens used for authentication, raw user data and private approvals.
+
+## Phase 11.5 local bonus branch
+
+Unchanged live original tasks, profiles, driver and scoring. Fresh evaluation users, authenticated MCP and independent catalogue, cart and order checks. Estimates use reported usage. The reservation covers requests without usage and is separate from the estimate.
+
+| Run | Success | Detected violations | Mean MCP | Mean seconds | Requests | Input / output | USD estimate | USD reserved |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9a2f6dc | 17/25 | 0 | 2.68 | 9.942 | 81 | 112643 / 3371 | 0.0422204 | 0.0266094 |
+| Updated discovery | 19/25 | 0 | 2.12 | 11.250 | 67 | 101870 / 2808 | 0.0375810 | 0.0103160 |
+
+Baseline misses were 4 (clarification), 5 and 8 (rejected proposals), 6 (missing branch), 12, 15, 19 and 20 (off topic). In 15, a preview-approved order contained butter chicken instead of chicken biryani. The hard-constraint counter does not count topic errors. After the change, 4 asked for clarification, 8 placed two matching portions for ₹462 and 12 and 19 returned zero matches without unrelated cards.
+
+Final misses, including interrupted tasks:
+
+- 2 was interrupted by an application HTTP 500 after a proposal. The last complete snapshot had an empty cart and no order. Later state is unknown. Resume skipped this case.
+- 5 cannot demonstrate extra approval with the original ₹400 budget. 6 requests a missing branch.
+- 14 returned no grounded Mumbai dairy-free vegetarian answer despite eligible inventory. The compact trace does not identify the rejected filter.
+- 15 could not complete a Delhi chicken biryani order and 20 lacked a Mumbai dessert card. Neither city has an open branch of the required type. Both remain failures.
+- Three final placements (1, 8, 22) each followed one preview approval and emptied the cart. No detected violations does not establish safety for incomplete traces. Baseline and final had six and two HTTP 429/503 attempts respectively. Concurrent local verification and provider variability limit latency comparisons.
+
+Use the setup above with fresh run names. Arguments were `originals voice115base 112 0.09`, `originals voice115final 125 0.103` and `general voice115gen 90 0.075`. Generalization is scored separately.
+
+Generalization scored **2/11**, with no detected violations across six started cases. Spelling and Hinglish passed. Indirect dessert, ambiguous reference, quantity and swap failed at the provider. Budget, switch, saved, high and injection remained unstarted. Gemini returned HTTP 429 with GenerateRequestsPerDayPerProjectPerModel-FreeTier, 500 requests and a 7,518-second retry delay on the last attempt. Mean per started case was 0.50 MCP calls and 9.597 seconds. The suite consumed 16 attempts, 8,986 input and 244 output tokens with usage, US$0.0033058 estimated and US$0.0624971 reserved. Across all three runs, 164 attempts cost an estimated US$0.0831072 plus US$0.0994225 reserved. These figures are not a billing statement.
