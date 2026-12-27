@@ -1,6 +1,6 @@
 # Release status
 
-The submission release remains protected. Bonus work is local. [Compliance and remaining gates](SUBMISSION.md) distinguish the local candidate from the existing deployment. [Evaluation](EVALUATION.md) records the measured revision. Verify both hosts after any approved release.
+The application is hosted. The owner confirmed Sarvam visibility after [the authorization change](../apps/api/src/routes/speech.ts) at source revision `5440135`. The owner reports 2/2 targeted speech tests, typecheck and lint passed. Exact deployed SHAs and a complete hosted retest are unverified. [Acceptance](SUBMISSION.md) and [evaluation results](EVALUATION.md) distinguish older runs from the hotfix.
 
 ## Dependency security verification
 

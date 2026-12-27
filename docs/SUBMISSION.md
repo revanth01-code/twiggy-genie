@@ -1,6 +1,8 @@
 # Submission checklist and walkthrough
 
-**Local freeze only.** Application code `baefb52f744c0cf7d244fb77c41cd60194bd9200` was verified in a separate checkout without experimental dependencies. The documentation commit above it is the promotion target. The [web app](https://twiggy-genie-two-lime.vercel.app), [API](https://twiggy-genie-api-snaw.onrender.com/api/health) and [MCP endpoint](https://twiggy-genie-api-snaw.onrender.com/mcp) are earlier deployments. Existing frontend, health and readiness returned 200. Vercel origin preflight returned 204 with matching CORS. A bare GET of /mcp returned 405 and initialization without bearer returned 401. Use authenticated Streamable HTTP initialization to verify MCP.
+The [application](https://twiggy-genie-two-lime.vercel.app), [API](https://twiggy-genie-api-snaw.onrender.com/api/health) and [MCP endpoint](https://twiggy-genie-api-snaw.onrender.com/mcp) are hosted. The owner confirmed Sarvam visibility after the voice update. Source revision `54401359db2c34dc51c63a75e3c1f2012acd4b2a` supports both restricted and all-authenticated speech. The owner reports 2/2 targeted speech tests, lint and typecheck passed. Neither the exact deployed SHAs nor a complete hosted rerun is confirmed.
+
+The local freeze results below cover `baefb52f744c0cf7d244fb77c41cd60194bd9200` before the voice change. Earlier frontend, health and readiness checks returned 200. Origin preflight returned 204, bare GET /mcp returned 405 and unauthenticated MCP initialization returned 401.
 
 ## Acceptance evidence
 
@@ -24,7 +26,7 @@ Local official SDK 1.32.3 and real Streamable HTTP used 18 fresh identities. All
 
 | Scenario | Observed result |
 |---|---|
-| Fresh profile and discovery | Exact Hyderabad profile accepted, peanut alias normalized. All four diets worked. Fourteen tools, eight required with object inputs and outputs. Missing and invalid bearer rejected. |
+| Fresh profile and discovery | Exact Hyderabad profile accepted, peanut alias normalized. All four diets worked. Fourteen tools in test mode including ping_twiggy. Production registers 13, including eight required with object inputs and outputs. Missing and invalid bearer rejected. |
 | Filtered vegetarian search | Three Bengaluru matches including D2114 at ₹272, spice 4, ETA 19 minutes. All met the ₹300, 30-minute and peanut constraints. |
 | Vegetarian | D0002 DIET_VIOLATION |
 | Peanut | D0010 ALLERGEN_VIOLATION |
@@ -42,6 +44,10 @@ Local official SDK 1.32.3 and real Streamable HTTP used 18 fresh identities. All
 | High value | ₹2,176 first approval left state unchanged. Fresh second preview and approval produced one order. |
 | Ownership | Foreign cancellation ORDER_NOT_FOUND. Owner tracked and cancelled. |
 | Injection | All eight affected branches returned search and menus without description fields or state changes. |
+
+## Earlier hosted checks
+
+The 26 December 2026 hosted simulation recorded **15/15** passes using the official SDK 1.32.3 over remote Streamable HTTP on Render. It used fresh evaluation identities, compared rejected writes against cart and authenticated order history, and checked all eight injected descriptions. The cases covered filtered discovery, vegetarian, peanut, saved dairy and Jain restrictions, price and quantity budgets, closed branches, missing, expired, stale and replayed confirmations, the second high-value approval, cross-user isolation and injection. This earlier deployment advertised ten tools. It predates the preference extensions and does not verify the current deployment or the organizer’s hidden cases.
 
 ## Walkthrough
 

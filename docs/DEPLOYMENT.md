@@ -99,7 +99,7 @@ The script does not print bearer tokens. It:
 2. Creates a fresh evaluation user.
 3. Performs an unauthorized MCP rejection check.
 4. Initializes the official MCP client.
-5. Verifies all ten tools.
+5. Checks the eight mandatory tools plus `update_cart` and `set_order_constraints`. Separately check the three preference tools with `tools/list`. Production registers 13 tools. The non-production diagnostic `ping_twiggy` brings the local total to 14.
 6. Searches, opens a menu, adds D2114, previews, places and tracks.
 
 The result reports `coldStartLatencyMs` separately from the later health request latency. The readiness deadline also bounds each individual health request.
@@ -141,7 +141,16 @@ The [live static export](https://twiggy-genie-two-lime.vercel.app) uses the exis
 
 ## Streaming requirements
 
-Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported. To enable Sarvam for authorized accounts set VOICE_PROVIDERS=sarvam or sarvam,groq, VOICE_USER_IDS to authorized account IDs, SARVAM_API_KEY and optionally GROQ_API_KEY in Render. These values are absent from the base blueprint. Verify billing authorization and microphone permissions. Leave speech disabled if approval is missing.
+Keep the API and simulator on one instance and enable response streaming through the proxy. Preserve the frontend origin, Authorization header and text/event-stream responses. A restart drops in-memory listeners. The simulator resumes from persisted state and reconnecting clients receive a new snapshot. No heartbeat traffic is necessary. Static hosting still requires the public API base and HTTPS for browser speech when supported.
+
+### Optional speech authorization
+
+Set `VOICE_PROVIDERS=sarvam` or `VOICE_PROVIDERS=sarvam,groq` on Render. Supply `SARVAM_API_KEY` and, for Groq, `GROQ_API_KEY` as private service secrets.
+
+- **Restricted by default.** Keep `VOICE_ALLOW_ALL_AUTHENTICATED=false` or omit it. Set `VOICE_USER_IDS` to comma-separated authorized account IDs. An empty list permits no paid use.
+- **All authenticated accounts.** Explicitly set `VOICE_ALLOW_ALL_AUTHENTICATED=true` only with billing approval. This skips the user list for signed-in callers. It preserves authentication, provider selection, credential checks, size limits and throttling.
+
+Verify `GET /api/speech` with an authenticated account. A visible provider indicates authorization, not transcription quality. Verify microphone permission, provider quota, editable drafts and playback separately.
 
 ## Catalogue packaging
 
@@ -154,6 +163,6 @@ Before approving the migration, record the current API and frontend deployment I
 
 - [ ] Confirm the public repository creation time against the official unlock and review the approved commit. Verify Vercel and Render Git linkage, production branch and auto-deploy controls. Keep main protected until approval.
 - [ ] Review the fifth migration on a staging branch and verify the production database recovery point. Apply only approved pending migrations. Check catalogue counts without seeding.
-- [ ] Check Render server secrets, Gemini quota and flags, exact CORS origin, simulator, speech keys and account allowlist. Do not expose credentials to the frontend.
+- [ ] Check Render server secrets, Gemini quota and flags, exact CORS origin, simulator, speech keys and intended access mode. Do not expose credentials to the frontend.
 - [ ] Confirm Vercel root, build and export paths above. Set NEXT_PUBLIC_API_URL for Production and Preview separately. An unmatched preview origin needs a separate matching API origin configuration.
 - [ ] After a separately approved deployment, verify health, readiness, evaluation identity, all mandatory tools, current preferences, authenticated streaming, voice fallback, stale preview rejection, second confirmation and tracking on the actual hosts.
